@@ -95,38 +95,45 @@
 
 | 类别 | 功能 | 基础版 | 高级版 |
 |---|---|:---:|:---:|
-| **数量** | 复习条目（笔记 + 划线卡） | 合计 50 条 | 不限 |
-| **制卡** | 选中文字加一张 | ✓ | ✓ |
+| **数量上限** | 复习笔记 + 划线卡合计 | 合计 50 条 | 不限 |
+| **加入与复习方式** | 选中文字加入复习 | ✓ | ✓ |
 |  | 划线一键加入 | ✓ | ✓ |
-|  | 整本书批量挑：按划线 / 重点 / 章节 | ✓ | ✓ |
-|  | 手动写一张 | ✓ | ✓ |
-|  | Markdown 笔记导入 | ✓ | ✓ |
+|  | 整本书批量加入：按划线 / 重点 / 章节选范围 | ✓ | ✓ |
+|  | 手动写一张 / Markdown 导入 | ✓ | ✓ |
 |  | Anki 整包 / 文本导入 | ✓ | ✓ |
-|  | 模板与图片 / 音频 | ✓ | ✓ |
-| **复习** | 抽认卡 | ✓ | ✓ |
+|  | 全文回忆 / 上下文 | ✓ | ✓ |
+|  | 抽认卡 | ✓ | ✓ |
 |  | 做题（四选一） | ✓ | ✓ |
 |  | 挖空卡 · 填空（输入作答） | ✓ | ✓ |
 |  | 挖空卡 · 遮掩（点开核对） | ✓ | ✓ |
-|  | 上下文 | ✓ | ✓ |
-|  | 展开全文 | ✓ | ✓ |
 |  | 媒体卡（图片 / 音频） | ✓ | ✓ |
-|  | 图片遮挡 | ✓ | ✓ |
-| **排期** | FSRS-7 排期 | ✓ | ✓ |
-|  | 参数自动拟合 | ✓ | ✓ |
-|  | 学习步骤 | ✓ | ✓ |
-|  | 负荷预测与假期 | ✓ | ✓ |
-| **管理** | 卡片管理器：挂起 / 埋藏 / 手动排期 | ✓ | ✓ |
-|  | 牌组与标签 | ✓ | ✓ |
+|  | 图片遮挡（拖框创建 / 逐块核对） | ✓ | ✓ |
+| **卡片制作** | 卡片正面可改 / 自定义模板 | ✓ | ✓ |
+|  | 编辑时切换复习方式 | ✓ | ✓ |
+|  | 按来源更新（原文重出） | ✓ | ✓ |
 |  | AI 重新生成卡片 | ✓ | ✓ |
+|  | 反向卡（AI 改写正反面） | ✓ | ✓ |
+|  | 做题删题补题 | ✓ | ✓ |
+| **管理** | 卡片管理器（挂起 / 埋藏 / 排期） | ✓ | ✓ |
+|  | 牌组与标签（双栏管理） | ✓ | ✓ |
+|  | 批量处理（推 7 天 / 标签 / 挂起） | ✓ | ✓ |
+| **复习与排期** | FSRS-7 科学排期 | ✓ | ✓ |
+|  | FSRS 参数自动拟合 | ✓ | ✓ |
+|  | Anki 式学习步骤 | ✓ | ✓ |
+|  | 负荷预测与假期 | ✓ | ✓ |
+|  | 按书档案与报告 | ✓ | ✓ |
+| **出题玩法** | 题量与难度自定义 | ✓ | ✓ |
+|  | 多选题 | ✓ | ✓ |
+|  | 乱序出题 | ✓ | ✓ |
 | **数据与备份** | 统计与成就 | ✓ | ✓ |
-|  | 按书报告 | ✓ | ✓ |
 |  | 导出 Markdown / CSV | ✓ | ✓ |
 |  | 快照备份 | ✓ | ✓ |
 |  | 一键回滚 | ✓ | ✓ |
+| **AI 与自动化** | 18 家 AI 服务商与模型选择 | ✓ | ✓ |
+|  | 文件夹监听与自动加入 | ✓ | ✓ |
 | **联动** | 书架复习页签 | ✓ | ✓ |
-|  | 文件夹监听自动加入 | ✓ | ✓ |
 
-合计 29 项功能，两版完全一致，只有「制卡数量」这一项不同；以后新增的功能也一律两边都有。已有数据超过免费上限不会被删，只是不能再加新的。
+合计 36 项功能，两版完全一致，只有「数量」这一项不同；以后新增的功能也一律两边都有。已有数据超过免费上限不会被删，只是不能再加新的。
 
 完整的同款对照长图见 [`assets/plan-compare/shots/pro-compare.png`](assets/plan-compare/shots/pro-compare.png)（店铺详情也只放这一张）。
 
@@ -141,7 +148,7 @@
 
 ## 复习方式
 
-每张卡在制卡时就定好自己的方式，一轮里可以混排，切到哪张就实时换成哪种题面：
+每张卡有自己的复习方式：制卡时定好，编辑时也能换；一轮里可以混排，切到哪张就实时换成哪种题面：
 
 | 方式 | 怎么考 | 要不要 AI |
 |---|---|---|
@@ -177,8 +184,14 @@
 
 ## 进阶功能（两版都有）
 
+- **按来源更新**：抽认卡、挖空、做题、媒体四种卡都能按原文重出；媒体文件会复制进复习目录，复习记录保留。
+- **编辑卡片**：编辑时可以直接换一种复习方式；同一方式沿用原题面，换方式才按新方式重出，排期与历史不动。有改动时关闭会二次确认。
+- **反向卡**：抽认卡可生成反向卡，设置里控制 AI 是否改写正反面；AI 没接上就按机械对调生成。两张同轮只出一张。
+- **牌组与标签**：双栏管理，左边搜索、新建和勾选，右边看这张卡的归属与保存后的变化，一屏完成。
 - **按书档案**：按书名 / 文件夹汇总卡片数、章节数、平均留存率、忘了率与逾期，一键导出 Markdown 报告。
-- **卡片管理器**：搜索筛选，挂起 / 埋藏 / 恢复 / 手动排期 / 移出。挂起和埋藏只影响进不进本轮，FSRS 排期字段一个都不动。
+- **卡片管理器**：搜索筛选，挂起 / 埋藏 / 恢复 / 手动排期 / 移出；也能多选后一次推 7 天、加标签、挂起或移出。挂起和埋藏只影响进不进本轮，FSRS 排期字段一个都不动。
+- **自动加入**：设置里可以添加监控文件夹，新笔记按「自动加入 / 先问我 / 只提醒」处理，已有笔记能一起收编；文件夹改名后可以重新指过去。
+- **手机**：设置、管理器、牌组等弹窗统一成底部抽屉，能下拉关闭，键盘弹出时输入框不被挡。
 
 ## 数据
 
@@ -312,9 +325,11 @@ The free edition is complete and unlimited in time: 50 review notes and highligh
 
 A single build covers desktop and mobile. License keys are verified locally, offline, and are not tied to a device count — re-enter yours on a new machine. Purchase at the [store page](https://wzyp.cn/shop/IFCEI5I3). bz-review accepts its own keys plus patron keys issued for bz Reader; regular bz Reader licenses do not work here.
 
+Version 1.2 adds update-from-source for all four card types, switching review mode while editing, AI-rewritten reverse cards, drag-to-create image occlusion, a two-column deck and tag dialog, and folder watching with auto-add / ask-first / remind-only modes.
+
 ### Review modes
 
-Flashcards, AI-generated multiple-choice quizzes, cloze (fill in the blanks or cover them and tap to check), context, full-text recall, media cards and image occlusion. Each card keeps its own mode, and a round can mix them.
+Flashcards, AI-generated multiple-choice quizzes, cloze (fill in the blanks or cover them and tap to check), context, full-text recall, media cards and image occlusion (drag out blocks when creating, reveal them one by one when reviewing). Each card keeps its own mode, and a round can mix them.
 
 ### Scheduling
 

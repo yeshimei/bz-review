@@ -34,31 +34,45 @@ const GROUPS: Array<{ title: MsgKey; rows: PlanRowSpec[] }> = [
       { label: 'unlock.r.selText', free: 'yes', pro: 'yes' },
       { label: 'unlock.r.oneTap', free: 'yes', pro: 'yes' },
       { label: 'unlock.r.batch', free: 'yes', pro: 'yes' },
+      { label: 'unlock.r.manualWrite', free: 'yes', pro: 'yes' },
+      { label: 'unlock.r.anki', free: 'yes', pro: 'yes' },
       { label: 'unlock.r.fullRecall', free: 'yes', pro: 'yes' },
       { label: 'unlock.r.flash', free: 'yes', pro: 'yes' },
       { label: 'unlock.r.quiz', free: 'yes', pro: 'yes' },
       /* 挖空卡两种复习形态（2026-12-01 新增）：同一份挖空内容，设置里随时切换 */
       { label: 'unlock.r.clozeInput', free: 'yes', pro: 'yes' },
       { label: 'unlock.r.clozeVeil', free: 'yes', pro: 'yes' },
+      { label: 'unlock.r.media', free: 'yes', pro: 'yes' },
+      { label: 'unlock.r.occlusion', free: 'yes', pro: 'yes' },
     ],
   },
   {
     title: 'unlock.g.make',
     rows: [
       { label: 'unlock.r.editFront', free: 'yes', pro: 'yes' },
+      { label: 'unlock.r.switchMode', free: 'yes', pro: 'yes' },
+      { label: 'unlock.r.updateSource', free: 'yes', pro: 'yes' },
       { label: 'unlock.r.regen', free: 'yes', pro: 'yes' },
+      { label: 'unlock.r.reverse', free: 'yes', pro: 'yes' },
       { label: 'unlock.r.addDel', free: 'yes', pro: 'yes' },
+    ],
+  },
+  {
+    title: 'unlock.g.manage',
+    rows: [
+      { label: 'unlock.r.manager', free: 'yes', pro: 'yes' },
+      { label: 'unlock.r.deckTag', free: 'yes', pro: 'yes' },
+      { label: 'unlock.r.bulk', free: 'yes', pro: 'yes' },
     ],
   },
   {
     title: 'unlock.g.schedule',
     rows: [
-      { label: 'unlock.r.flashReview', free: 'yes', pro: 'yes' },
-      { label: 'unlock.r.quizAsIs', free: 'yes', pro: 'yes' },
       { label: 'unlock.r.fsrs', free: 'yes', pro: 'yes' },
       { label: 'unlock.r.fit', free: 'yes', pro: 'yes' },
+      { label: 'unlock.r.steps', free: 'yes', pro: 'yes' },
+      { label: 'unlock.r.load', free: 'yes', pro: 'yes' },
       { label: 'unlock.r.books', free: 'yes', pro: 'yes' },
-      { label: 'unlock.r.manager', free: 'yes', pro: 'yes' },
     ],
   },
   {
@@ -73,6 +87,7 @@ const GROUPS: Array<{ title: MsgKey; rows: PlanRowSpec[] }> = [
     title: 'unlock.g.data',
     rows: [
       { label: 'unlock.r.stats', free: 'yes', pro: 'yes' },
+      { label: 'unlock.r.export', free: 'yes', pro: 'yes' },
       { label: 'unlock.r.snapshot', free: 'yes', pro: 'yes' },
       { label: 'unlock.r.rollback', free: 'yes', pro: 'yes' },
     ],
@@ -83,6 +98,10 @@ const GROUPS: Array<{ title: MsgKey; rows: PlanRowSpec[] }> = [
       { label: 'unlock.r.providers', free: 'yes', pro: 'yes' },
       { label: 'unlock.r.watch', free: 'yes', pro: 'yes' },
     ],
+  },
+  {
+    title: 'unlock.g.link',
+    rows: [{ label: 'unlock.r.shelf', free: 'yes', pro: 'yes' }],
   },
 ];
 
