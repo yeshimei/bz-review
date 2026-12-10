@@ -127,6 +127,8 @@ interface ChangelogCopy {
   fbSrcQqChannel: string;
   fbSrcQqFriend: string;
   fbSrcBili: string;
+  fbSrcBiliComment: string;
+  fbSrcXhsComment: string;
   /** 入口行 / 标题里的条数，如「3 条」 */
   fbCount: (n: number) => string;
 }
@@ -192,6 +194,8 @@ const COPY: Record<'zh' | 'en', ChangelogCopy> = {
     fbSrcQqChannel: 'QQ 频道',
     fbSrcQqFriend: 'QQ 好友',
     fbSrcBili: 'B 站私信',
+    fbSrcBiliComment: 'B 站评论区',
+    fbSrcXhsComment: '小红书评论区',
     fbCount: (n) => `${n} 条`,
   },
   en: {
@@ -250,6 +254,8 @@ const COPY: Record<'zh' | 'en', ChangelogCopy> = {
     fbSrcQqChannel: 'QQ channel',
     fbSrcQqFriend: 'QQ friend',
     fbSrcBili: 'Bilibili DM',
+    fbSrcBiliComment: 'Bilibili comment',
+    fbSrcXhsComment: 'Xiaohongshu comments',
     fbCount: (n) => `${n} item${n === 1 ? '' : 's'}`,
   },
 } as const;
@@ -424,16 +430,18 @@ function roadmapPanelHtml(data: BzrData | null): string {
   return `<div class="bzs-chgn-rmlist" data-rm-list>${roadmapRowsHtml(data)}</div>`;
 }
 
-function feedbackSourceLabel(s: FeedbackSource): string {
+function feedbackSourceLabel(s: FeedbackSource, custom?: string): string {
   const c = copy();
-  const map: Record<FeedbackSource, string> = {
+  const map: Partial<Record<FeedbackSource, string>> = {
     'github-issue': c.fbSrcGithub,
     'qq-group': c.fbSrcQqGroup,
     'qq-channel': c.fbSrcQqChannel,
     'qq-friend': c.fbSrcQqFriend,
+    'bili-comment': c.fbSrcBiliComment,
     'bili-dm': c.fbSrcBili,
+    'xhs-comment': c.fbSrcXhsComment,
   };
-  return map[s];
+  return map[s] || custom || s;
 }
 
 /** 五态推导：显式 state 优先，老数据 / 手写夹具按日期推导 */
@@ -456,7 +464,7 @@ function feedbackItemHtml(it: BzrFeedback): string {
     : state === 'doing' ? c.fbDoing
     : state === 'invalid' ? c.fbInvalid
     : c.fbAccepted;
-  const src = feedbackSourceLabel(it.source);
+  const src = feedbackSourceLabel(it.source, it.sourceLabel);
   const srcHtml = it.href
     ? `<a class="bzs-chgn-fbsrc ${esc(it.source)}" href="${esc(it.href)}" target="_blank" rel="noopener">${EXT_ICON}${esc(src)}</a>`
     : `<span class="bzs-chgn-fbsrc ${esc(it.source)}">${esc(src)}</span>`;
