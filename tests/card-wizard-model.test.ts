@@ -196,6 +196,13 @@ describe('重新生成用的草稿转换', () => {
     const cloze = wizardDraftOf(src, 'cloze', { mode: 'cloze' });
     expect(wizardDraftToContent(cloze).mode).toBe('cloze');
   });
+
+  it('模型回来的草稿标成 AI 出的，编辑与全文回忆不算（2026-12-12）', () => {
+    const ai = wizardDraftOf(src, 'flashcard', { mode: 'flashcard', qa: { q: '问', a: '答', at: 0 } });
+    expect(ai.generatedByAi).toBe(true);
+    expect(wizardDraftOf(src, 'plain', { mode: 'plain' }).generatedByAi).toBeUndefined();
+    expect(wizardDraftForEdit(src, 'flashcard', { mode: 'flashcard' }).generatedByAi).toBeUndefined();
+  });
 });
 
 describe('wizardDraftForEdit：编辑只摆卡上现成的内容', () => {

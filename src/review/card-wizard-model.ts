@@ -80,6 +80,12 @@ export interface WizardDraft {
   cloze: { text: string; blanks: string[] } | null;
   /** AI 没生成出来，这张用的是原文 / 规则兜底（卡上要提示「重试这一张」） */
   aiFailed?: boolean;
+  /**
+   * 这张草稿的题面是不是 AI 生成的（2026-12-12）。
+   * 手动制卡（设置里关掉「制卡默认使用 AI」）为 false，确认页按钮显示「AI 生成」；
+   * 走过模型为 true，按钮显示「重新生成」。编辑原卡不带此标记。
+   */
+  generatedByAi?: boolean;
 }
 
 /** 制卡来源的纯数据形状（CardWizardSource 与之结构一致） */
@@ -116,6 +122,8 @@ export function wizardDraftOf(
   if (src.backlink) d.backlink = src.backlink;
   if (src.sourceNote) d.sourceNote = src.sourceNote;
   if (mode === 'plain') return d;
+  /* 这个工厂只在「模型已经回来」时用（重新生成 / 换方式），所以题面算 AI 出的 */
+  d.generatedByAi = true;
 
   if (mode === 'flashcard') {
     d.front = String(content.qa?.q ?? '').trim() || clipTitle(plainHeadOf(src.text), 60);

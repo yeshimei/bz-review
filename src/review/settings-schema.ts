@@ -298,6 +298,13 @@ export function reviewLlmRows(): SettingsRow[] {
     });
   }
   rows.push(providerModelRow(), providerMaxTokensRow(), providerThinkingRow());
+  rows.push({
+    type: 'toggle',
+    name: t('settings.ai.cardDefault'),
+    desc: t('settings.ai.cardDefaultDesc'),
+    help: t('settings.ai.cardDefaultHelp'),
+    binding: { key: 'aiCardDefault' },
+  });
   /* 共享 bz Reader 的配置（2026-11-19）：放在最后，读完上面那一堆再看它——
      它的语义是「上面都空着时去哪儿找」，不是又一个服务商选项。 */
   rows.push({
@@ -1055,6 +1062,26 @@ export function reviewSettingsSchema(deps: { app: App; dataManager: ReviewDataMa
             binding: { key: 'forceQuizForReview' } },
           // 出题子项：仅「用做题测难度」开启时显示（ticket 170 isChild 联动 + visibleWhen 兜底）
           { type: 'toggle', name: t('settings.quiz.multi'), desc: t('settings.quiz.multiDesc'), binding: { key: 'enableMultipleChoice' }, visibleWhen: (s) => s.forceQuizForReview === true, isChild: true },
+          {
+            /* 2026-12-12 用户要求：AI 总是出多选，单选题要能占一半。
+               只控制「生成时单选题的比例」，不改已有的抽题比例（reviewCardQuizRatio）。 */
+            type: 'select',
+            name: t('settings.quiz.singleShare'),
+            desc: t('settings.quiz.singleShareDesc'),
+            visibleWhen: (s) => s.forceQuizForReview === true && s.enableMultipleChoice !== false,
+            isChild: true,
+            binding: {
+              get: () => ((getSettings()).quizSingleShare === 'half' ? 'half' : 'all'),
+              set: (v: string) => {
+                (getSettings()).quizSingleShare = v === 'half' ? 'half' : 'all';
+              },
+              save: () => saveSettings(),
+            },
+            options: [
+              { value: 'all', label: t('settings.quiz.singleAll') },
+              { value: 'half', label: t('settings.quiz.singleHalf') },
+            ],
+          },
           // 数量语义行口径对齐全域（深审新-14①）：number 行 + min 钳制（原 text 行可输 -5/abc）。
           // 键仍为 string 型（session parseInt||0 消费），binding 自管转 string 落盘；0=自动语义保留
           {

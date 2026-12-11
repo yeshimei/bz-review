@@ -31,6 +31,7 @@ interface QuizSettings {
   questionsPerNote?: string;
   difficulty?: string;
   shuffleQuestions?: boolean;
+  quizSingleShare?: 'half' | 'all';
 }
 
 /** 从未知异常取人话消息（catch 变量收窄为 unknown，不再用 any；
@@ -148,6 +149,8 @@ export class QuizMasterUI {
     const enableMultipleChoice = settings.enableMultipleChoice !== false;
     const questionsPerNote = parseInt(settings.questionsPerNote ?? '', 10) || 0;
     const difficulty = settings.difficulty || 'random';
+    /* 2026-12-12：单选题占比跟随设置（默认全部单选），生成与批量两条路都要带上 */
+    const singleShare: 'half' | 'all' = settings.quizSingleShare === 'half' ? 'half' : 'all';
 
     // 找出缺少题目的笔记
     const missing: { id: string; content: string }[] = [];
@@ -170,7 +173,7 @@ export class QuizMasterUI {
         const h = opts?.onProgress
           ? null
           : notify(t('qs.batchStart', { n: missing.length }), { type: 'progress', dedupeKey: 'quiz-generate' });
-        const batchResult = await this.generator.generateBatch(missing, QuizMasterUI.ai, enableMultipleChoice, questionsPerNote, difficulty);
+        const batchResult = await this.generator.generateBatch(missing, QuizMasterUI.ai, enableMultipleChoice, questionsPerNote, difficulty, singleShare);
         let batchOk = 0;
         // G3：AI 返回后 RMW 入队基于磁盘现值合并——批量出题的长耗时窗口内并发删题
         // （答题出库）按序落盘，写回不再用进入时的陈旧快照覆盖（答对的题复活）
@@ -203,7 +206,7 @@ export class QuizMasterUI {
     for (const note of missing) {
       try {
         if (!QuizMasterUI.ai) throw new Error(t('qs.noAi'));
-        const qs = await this.generator.generate(note.content, QuizMasterUI.ai, enableMultipleChoice, questionsPerNote, difficulty);
+        const qs = await this.generator.generate(note.content, QuizMasterUI.ai, enableMultipleChoice, questionsPerNote, difficulty, singleShare);
         if (qs.length) {
           // G3：单篇写走 RMW（saveQuestionsForNote），不再持陈旧快照整体覆盖
           await this.manager.saveQuestionsForNote(app, note.id, qs);

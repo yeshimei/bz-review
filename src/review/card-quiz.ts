@@ -42,6 +42,15 @@ function multiChoiceOn(): boolean {
   }
 }
 
+/** 设置里单选题占比（2026-12-12）：'half' 才混多选，其余一律全单选 */
+function singleShareOf(): 'half' | 'all' {
+  try {
+    return tryGetSettings().quizSingleShare === 'half' ? 'half' : 'all';
+  } catch {
+    return 'all';
+  }
+}
+
 /** 一道题最少要多少字才够问出东西 */
 const CHARS_PER_QUESTION = 40;
 export const QUIZ_MIN = 3;
@@ -82,12 +91,13 @@ export function buildCardQuizPrompt(card: ReviewCard, count: number, extra?: str
   const ask = String(extra ?? '').trim();
   const n = Math.min(QUIZ_MAX, Math.max(QUIZ_MIN, Math.round(Number(count) || QUIZ_MIN)));
   /* 2026-12-04：做题卡之前写死单选，设置里的「允许多选题」对这条件根本不生效。
-     现在按设置放开：打开时允许 2~3 个正确项，并明确要求优先出多选题。 */
-  const multi = multiChoiceOn();
+     2026-12-12：再加「单选题占比」——只有允许且特意选了「一半」才混多选，
+     默认「全部」仍是纯单选。 */
+  const multi = multiChoiceOn() && singleShareOf() === 'half';
   if (locale() !== 'zh') {
     const enWhere = chapter ? `"${book}" ${chapter}` : `"${book}"`;
     const answerRule = multi
-      ? 'one or more correct answers (try to include multiple-choice questions with 2-3 correct options when the content allows)'
+      ? 'half single choice and half multiple choice; single-choice questions must be at least half (single choice: exactly one correct index, multiple choice: 2-3)'
       : 'exactly one correct answer';
     return [
       `Below is a reading highlight from ${enWhere}. Create ${n} multiple-choice questions (four options each).`,
@@ -112,7 +122,7 @@ export function buildCardQuizPrompt(card: ReviewCard, count: number, extra?: str
   }
   const where = chapter ? `《${book}》${chapter}` : `《${book}》`;
   const answerRule = multi
-    ? '正确答案可以是一个或多个；内容适合时优先出多选题（正确选项 2~3 个）'
+    ? '单选题和多选题各占一半，单选题不少于一半（单选只给 1 个正确项，多选给 2~3 个）'
     : '有且只有一个正确答案';
   return [
     `下面是一条读书划线（${where}），请据此出 ${n} 道四选一的选择题。`,

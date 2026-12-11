@@ -2553,7 +2553,18 @@ body.is-mobile .bzrv-cs-rate-key { display: none; }
 }
 .bzrv-wiz-opt.is-correct { background: var(--bzrv-accent-soft); color: var(--bzrv-text-1); }
 .bzrv-wiz-opt-k { flex: none; font-variant-numeric: tabular-nums; opacity: 0.8; }
+/* 2026-12-12：题面可改后，A/B/C/D 是切换正确项的按钮，选项本身是输入框 */
+button.bzrv-wiz-opt-k {
+  border: 0; background: transparent; color: inherit; font: inherit;
+  padding: 0 2px; cursor: pointer; border-radius: var(--bzrv-radius-xs);
+}
+button.bzrv-wiz-opt-k:hover { background: var(--bzrv-surface-2); opacity: 1; }
 .bzrv-wiz-opt-t { flex: 1 1 auto; }
+input.bzrv-wiz-opt-in {
+  border: 0; background: transparent; padding: 0; min-width: 0;
+  color: inherit; font: inherit;
+}
+input.bzrv-wiz-opt-in:focus { outline: none; color: var(--bzrv-text-1); }
 .bzrv-wiz-opt-mark { flex: none; color: var(--bzrv-accent); }
 .bzrv-wiz-empty { margin: 0; font-size: var(--bzrv-font-meta); color: var(--bzrv-text-3); }
 .bzrv-wiz-tools { display: flex; justify-content: flex-end; gap: 6px; margin-top: 9px; }
@@ -2564,6 +2575,7 @@ body.is-mobile .bzrv-cs-rate-key { display: none; }
 }
 .bzrv-wiz-mini:hover:not(:disabled) { color: var(--bzrv-text-1); background: var(--bzrv-surface-2); }
 .bzrv-wiz-mini:disabled { opacity: 0.45; cursor: default; }
+.bzrv-wiz-mini.is-ai { color: var(--bzrv-accent); border-color: var(--bzrv-accent-border, var(--bzrv-border)); }
 .bzrv-wiz-skel { display: flex; flex-direction: column; gap: 7px; margin-bottom: 8px; }
 .bzrv-wiz-skel span { display: block; height: 10px; border-radius: 4px; background: var(--bzrv-surface-3); }
 .bzrv-wiz-skel span:nth-child(2) { width: 82%; }

@@ -30,14 +30,19 @@ function isBatchQuestionShape(v: unknown): v is QuizQuestion {
 
 export class QuestionGenerator {
   /** 构建提示词（源码 L92-128 逐字；item 3 增 explain 字段：一句话解析+原文依据） */
-  buildPrompt(content: string, enableMultipleChoice: boolean, questionsPerNote: number, difficulty: string): string {
+  buildPrompt(content: string, enableMultipleChoice: boolean, questionsPerNote: number, difficulty: string, singleShare: 'half' | 'all' = 'all'): string {
     const truncated = content.slice(0, 3000);
+    /* 2026-12-12：单选题占比。允许多选且选了「一半」时才混多选，
+       其余情况（不允许多选 / 选择全部）一律只出单选题。 */
+    const mixMultiple = enableMultipleChoice && singleShare === 'half';
     if (locale() !== 'zh') {
       let typeHint = 'single choice (four options)';
       let structure = `{ "question": "question text", "options": ["A","B","C","D"], "correctIndices": [0], "explain": "one-sentence explanation + source evidence" }`;
-      if (enableMultipleChoice) {
-        typeHint = 'single or multiple choice (any number of correct options)';
-        structure = `{ "question": "question text", "options": ["A","B","C","D"], "correctIndices": [0, 2], "explain": "one-sentence explanation + source evidence" } (the array holds the correct option indices)`;
+      if (mixMultiple) {
+        typeHint = 'half single choice and half multiple choice; single-choice questions must be at least half';
+        structure = `{ "question": "question text", "options": ["A","B","C","D"], "correctIndices": [0, 2], "explain": "one-sentence explanation + source evidence" } (single-choice puts exactly one index here, multiple-choice two or three)`;
+      } else if (enableMultipleChoice) {
+        typeHint = 'single choice only (four options, exactly one correct answer)';
       }
       const countHint = questionsPerNote > 0
         ? `Generate exactly ${questionsPerNote} questions.`
@@ -46,7 +51,9 @@ export class QuestionGenerator {
       if (difficulty === 'easy') difficultyHint = 'Generate basic concept questions with clearly distinct options, no traps, low difficulty.';
       else if (difficulty === 'medium') difficultyHint = 'Generate medium-difficulty questions that may test fine distinctions; options should be somewhat tempting.';
       else if (difficulty === 'hard') difficultyHint = 'Generate hard questions that may require reasoning and cross-topic connections; options should be strongly tempting.';
-      const answerHint = enableMultipleChoice ? 'one or more correct answers are fine' : 'exactly one correct answer per question';
+      const answerHint = mixMultiple
+        ? 'single-choice questions have exactly one correct answer, multiple-choice ones two or three'
+        : 'exactly one correct answer per question';
       return `Based on the note below, generate several four-option multiple-choice questions (${answerHint}) in a moderate number for review. Return only one valid JSON object with this structure:
 {
   "questions": [
@@ -63,9 +70,9 @@ ${truncated}`;
     }
     let typeHint = '单选题（四选一）';
     let structure = `{ "question": "题目文本", "options": ["A选项","B选项","C选项","D选项"], "correctIndices": [0], "explain": "一句话解析+原文依据" }`;
-    if (enableMultipleChoice) {
-      typeHint = '可以是单选题或多选题（正确选项数量不限）';
-      structure = `{ "question": "题目文本", "options": ["A选项","B选项","C选项","D选项"], "correctIndices": [0, 2], "explain": "一句话解析+原文依据" }（数组内为正确选项的索引）`;
+    if (mixMultiple) {
+      typeHint = '单选题和多选题各占一半，单选题不少于一半';
+      structure = `{ "question": "题目文本", "options": ["A选项","B选项","C选项","D选项"], "correctIndices": [0, 2], "explain": "一句话解析+原文依据" }（单选题数组里只放 1 个索引，多选题放 2~3 个）`;
     }
     let countHint = '';
     if (questionsPerNote > 0) {
@@ -84,9 +91,9 @@ ${truncated}`;
     }
     // random 或不合法：不添加难度提示，让 AI 自由决定
 
-    /* 统领句不能写死「每题一个正确答案」——开了多选时那会和下面的 typeHint 打架，
+    /* 统领句不能写死「每题一个正确答案」——混多选时那会和下面的 typeHint 打架，
        模型收到互相矛盾的指令会一律按单选出，多选题承诺打折。 */
-    const answerHint = enableMultipleChoice ? '正确答案可以是一个或多个' : '每题有且仅有一个正确答案';
+    const answerHint = mixMultiple ? '单选题有且仅有一个正确答案，多选题两到三个' : '每题有且仅有一个正确答案';
     return `根据以下笔记内容，生成若干道四选一的选择题（${answerHint}），数量适中，以便复习。请仅返回一个合法的 JSON 对象，结构如下：
 {
   "questions": [
@@ -133,8 +140,8 @@ ${truncated}`;
   }
 
   /** 生成题目（单篇，源码 L139-159 逐字） */
-  async generate(noteContent: string, aiService: AIService, enableMultipleChoice: boolean, questionsPerNote: number, difficulty: string): Promise<QuizQuestion[]> {
-    const prompt = this.buildPrompt(noteContent, enableMultipleChoice, questionsPerNote, difficulty);
+  async generate(noteContent: string, aiService: AIService, enableMultipleChoice: boolean, questionsPerNote: number, difficulty: string, singleShare: 'half' | 'all' = 'all'): Promise<QuizQuestion[]> {
+    const prompt = this.buildPrompt(noteContent, enableMultipleChoice, questionsPerNote, difficulty, singleShare);
     const result = await aiService.json(prompt);
     const parsed: unknown = this.extractJSON(result);
     if (!isRecord(parsed)) throw new Error(t('quiz.error.noQuestions'));
@@ -162,10 +169,12 @@ ${truncated}`;
   }
 
   /** 批量提示词（源码 L162-191 逐字；item 3 增 explain 规则） */
-  buildBatchPrompt(notes: { id: string; content: string }[], enableMultipleChoice: boolean, questionsPerNote: number, difficulty: string): string {
+  buildBatchPrompt(notes: { id: string; content: string }[], enableMultipleChoice: boolean, questionsPerNote: number, difficulty: string, singleShare: 'half' | 'all' = 'all'): string {
+    const mixMultiple = enableMultipleChoice && singleShare === 'half';
     if (locale() !== 'zh') {
       let enTypeHint = 'single choice (four options)';
-      if (enableMultipleChoice) enTypeHint = 'single or multiple choice';
+      if (mixMultiple) enTypeHint = 'half single choice and half multiple choice; single-choice questions must be at least half';
+      else if (enableMultipleChoice) enTypeHint = 'single choice only (exactly one correct answer)';
       const enCountHint = questionsPerNote > 0 ? `Exactly ${questionsPerNote} per note.` : '3-6 per note.';
       let enDifficulty = '';
       if (difficulty === 'easy') enDifficulty = 'Generate basic concept questions, low difficulty.';
@@ -190,8 +199,8 @@ Rules:
 Note content: ${enNotesBlock}`;
     }
     let typeHint = '单选题（四选一）';
-    if (enableMultipleChoice) {
-      typeHint = '可以是单选题或多选题';
+    if (mixMultiple) {
+      typeHint = '单选题和多选题各占一半（单选题不少于一半）';
     }
     const countHint = questionsPerNote > 0 ? `每篇生成恰好 ${questionsPerNote} 道。` : '每篇生成 3~6 道。';
     let difficultyHint = '';
@@ -247,8 +256,8 @@ Note content: ${enNotesBlock}`;
   }
 
   /** 批量生成（源码 L193-212 逐字；G5：返回键归一到真实笔记路径） */
-  async generateBatch(notes: { id: string; content: string }[], aiService: AIService, enableMultipleChoice: boolean, questionsPerNote: number, difficulty: string): Promise<Record<string, QuizQuestion[]>> {
-    const prompt = this.buildBatchPrompt(notes, enableMultipleChoice, questionsPerNote, difficulty);
+  async generateBatch(notes: { id: string; content: string }[], aiService: AIService, enableMultipleChoice: boolean, questionsPerNote: number, difficulty: string, singleShare: 'half' | 'all' = 'all'): Promise<Record<string, QuizQuestion[]>> {
+    const prompt = this.buildBatchPrompt(notes, enableMultipleChoice, questionsPerNote, difficulty, singleShare);
     const result = await aiService.json(prompt);
     const parsed: unknown = this.extractJSON(result);
     /* 体检 C10：与单篇 generate 同口径先收窄。模型偶尔不按「{笔记ID: 题目[]}」
