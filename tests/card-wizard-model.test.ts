@@ -3,6 +3,7 @@ import {
   auditText,
   clipTitle,
   draftToInput,
+  groupDraftsByNote,
   markWizardStates,
   modeNeedsAI,
   plainHeadOf,
@@ -237,5 +238,27 @@ describe('wizardDraftForEdit：编辑只摆卡上现成的内容', () => {
     });
     expect(d.questions).toHaveLength(1);
     expect(d.title).toBe('光速？');
+  });
+});
+
+describe('groupDraftsByNote：批量制卡按来源笔记分组（清单第 9 行）', () => {
+  const grouped = (): WizardDraft[] => [
+    base('plain', { key: '1', sourceNote: { path: '笔记甲.md', from: 0, to: 1 } }),
+    base('plain', { key: '2', sourceNote: { path: '笔记乙.md', from: 0, to: 1 } }),
+    base('plain', { key: '3', sourceNote: { path: '笔记甲.md', from: 0, to: 1 } }),
+  ];
+
+  it('同篇笔记收进一组，保留首次出现顺序', () => {
+    const groups = groupDraftsByNote(grouped());
+    expect(groups.map((g) => g.key)).toEqual(['笔记甲.md', '笔记乙.md']);
+    expect(groups[0].drafts.map((x) => x.key)).toEqual(['1', '3']);
+    expect(groups[1].drafts.map((x) => x.key)).toEqual(['2']);
+  });
+
+  it('组标题取文件名（去扩展名），无来源路径时退回书名', () => {
+    const groups = groupDraftsByNote(grouped());
+    expect(groups[0].title).toBe('笔记甲');
+    const bare = groupDraftsByNote([base('plain', { key: '4', bookTitle: '围城' })]);
+    expect(bare[0].title).toBe('围城');
   });
 });

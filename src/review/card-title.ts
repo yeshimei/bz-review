@@ -24,6 +24,32 @@ function fileNameOf(path: string): string {
   return stem.replace(/[-_]+/g, ' ').trim();
 }
 
+/** 句子收尾标点：取首句时在这些位置切断 */
+const SENTENCE_END = /[。！？!?；;]/;
+
+/** 取原文第一行正文（跳过标题行与列表符号） */
+function firstBodyLine(text: string): string {
+  for (const line of String(text ?? '').split(/\r?\n/)) {
+    const t = line.trim();
+    if (!t || /^#{1,6}\s/.test(t)) continue;
+    return t.replace(/^>\s*/, '').replace(/^[-*+]\s+/, '').replace(/^\d+[.)、]\s*/, '').trim();
+  }
+  return String(text ?? '').replace(/^#{1,6}\s*/gm, '').trim();
+}
+
+/**
+ * 标题自动生成时优先取原文首句的关键词（2026-12-12 清单第 8 行）：
+ * 去掉引用 / 列表 / 标题符号与首尾引号，取第一个句子做短标题；
+ * 句子里没有标点就退化为整句截断。
+ */
+function textKeywordTitle(text: string): string {
+  const line = firstBodyLine(text);
+  if (!line) return '';
+  const first = (line.split(SENTENCE_END)[0] ?? '').trim();
+  const clean = (first || line).replace(/^[>"'“‘「『\s]+|[<"'”’」』\s]+$/g, '');
+  return shortTitle(clean);
+}
+
 /**
  * 卡片在复习列表里显示的那行字（2026-11-20，2026-12-12 调整优先级）。
  *
@@ -63,5 +89,5 @@ export function cardTitleOf(card: ReviewCard): string {
   const chapter = String(card?.chapterTitle ?? '').trim();
   const source = book && chapter ? `${book} · ${chapter}` : book;
   if (source && mode !== 'plain') return shortTitle(source);
-  return shortTitle(card?.text ?? '') || '划线卡';
+  return textKeywordTitle(card?.text ?? '') || '划线卡';
 }

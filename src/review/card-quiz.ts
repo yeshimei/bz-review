@@ -8,8 +8,8 @@
  *   · **一次生成、之后固定**。题库进了卡就存下来，每轮复习只从里面抽
  *     三分之一——每次都重新出题，等于每次都在做新卷子，复习就没有「温故」
  *     可言了。
- *   · **脏题不进会话**。四个选项、正确项索引 0~3，缺一条就丢；宁可少一道，
- *     也不能让用户点了个「没有正确答案」的选项。
+ *   · **脏题不进会话**。2–4 个选项、正确项索引都在选项范围内，缺一条就丢；
+ *     宁可少一道，也不能让用户点了个「没有正确答案」的选项。
  * ============================================================ */
 import type { AIService } from '../core/ai';
 import type { ReviewCard } from './data';
@@ -55,6 +55,9 @@ function singleShareOf(): 'half' | 'all' {
 const CHARS_PER_QUESTION = 40;
 export const QUIZ_MIN = 3;
 export const QUIZ_MAX = 15;
+/** 每题选项数：手动制卡可在 2–4 之间灵活增减（AI 生成仍按四选一） */
+export const QUIZ_OPTIONS_MIN = 2;
+export const QUIZ_OPTIONS_MAX = 4;
 /** 每轮抽多少：分母。3 = 抽三分之一 */
 export const QUIZ_RATIO = 3;
 
@@ -146,16 +149,17 @@ export function buildCardQuizPrompt(card: ReviewCard, count: number, extra?: str
     .join('\n');
 }
 
-/** 一道题合不合格：题干非空、四个选项都非空、正确项索引都在 0~3 */
+/** 一道题合不合格：题干非空、2–4 个选项都非空、正确项索引都在选项范围内 */
 function validQuestion(raw: unknown): QuizQuestion | null {
   if (typeof raw !== 'object' || raw === null) return null;
   const r = raw as Record<string, unknown>;
   const question = asText(r.question).trim();
   if (!question) return null;
   const options = isUnknownArray(r.options) ? r.options.map((o: unknown) => asText(o).trim()) : [];
-  if (options.length !== 4 || options.some((o: string) => !o)) return null;
+  if (options.length < QUIZ_OPTIONS_MIN || options.length > QUIZ_OPTIONS_MAX || options.some((o: string) => !o)) return null;
   const indices = isUnknownArray(r.correctIndices)
-    ? r.correctIndices.filter((i: unknown): i is number => typeof i === 'number' && Number.isInteger(i) && i >= 0 && i <= 3)
+    ? r.correctIndices.filter((i: unknown): i is number =>
+        typeof i === 'number' && Number.isInteger(i) && i >= 0 && i < options.length)
     : [];
   const uniq = Array.from(new Set(indices));
   if (!uniq.length) return null;

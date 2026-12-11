@@ -1401,6 +1401,7 @@ function quizBatchOpts(): Array<{ v: number; label: string }> {
     { v: 10, label: t('quiz.batchN', { n: 10 }) },
     { v: 20, label: t('quiz.batchN', { n: 20 }) },
     { v: 30, label: t('quiz.batchN', { n: 30 }) },
+    { v: -1, label: t('quiz.half') },
     { v: 0, label: t('quiz.unlimited') },
   ];
 }

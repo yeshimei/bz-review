@@ -225,7 +225,7 @@ export default interface BzSettings {
   /** 做题家：出题难度 */
   difficulty: string;
   /**
-   * 做题家：一轮生成里单选题占多少（2026-12-12 用户要求）。
+   * AI 生成题目时的题型比例（2026-12-12 用户要求）。
    * 'all' = 全部单选题（默认），'half' = 单选与多选各占一半；只在允许多选时才有效果。
    */
   quizSingleShare: 'half' | 'all';

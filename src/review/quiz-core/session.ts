@@ -384,7 +384,6 @@ export class QuizMasterUI {
 
   /** 选项按钮组构建与答题逻辑（renderModal 拆分）：单选即点即判 / 多选切换 + 提交 */
   _buildOptionButtons(q: QuizQuestion, answeredRef: { value: boolean }, selectedIndices: Set<number>, optionsContainer: HTMLElement): HTMLElement[] {
-    const optionLabels = ['A', 'B', 'C', 'D'];
     const isSingle = q.correctIndices.length === 1;
     const app = getApp();
 
@@ -394,7 +393,8 @@ export class QuizMasterUI {
       // 清理选项文本，避免重复前缀
       const cleanText = cleanOptionText(opt);
       // 呈报#54（R4）：✔️ 退役 → lucide check 占位（renderModal 尾部 mountIcons 兑现）
-      setMarkup(btn, `<span>${optionLabels[idx]}.</span><span class="bzrv-quiz-option-text">${escapeHtml(cleanText)}</span><span class="check-mark">${iconSpan('check')}</span>`);
+      const label = String.fromCharCode(65 + idx);
+      setMarkup(btn, `<span>${label}.</span><span class="bzrv-quiz-option-text">${escapeHtml(cleanText)}</span><span class="check-mark">${iconSpan('check')}</span>`);
       btn.dataset.index = String(idx);
 
       btn.onclick = () => {

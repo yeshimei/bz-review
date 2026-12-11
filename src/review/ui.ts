@@ -187,23 +187,40 @@ function bindItemMenuTrigger(el: HTMLElement, onOpen: (x: number, y: number) => 
   }, true);
 }
 
-/** 单行文本输入：批量加标签等轻量动作用，交互与 promptDate 同壳 */
-function promptText(app: App, message: string, initial: string): Promise<string | null> {
+interface PromptTextResult {
+  action: 'ok' | 'clear';
+  value: string;
+}
+
+/** 单行文本输入：批量加标签等轻量动作用，交互与 promptDate 同壳。
+ *  allowClear 时多一个「清空」动作；取消返回 null，确认 / 清空都走结果对象。 */
+function promptText(
+  app: App,
+  message: string,
+  initial: string,
+  opts?: { allowClear?: boolean },
+): Promise<PromptTextResult | null> {
   void app;
   const body = createDiv();
   body.createDiv().setText(message);
   const input = body.createEl('input');
   input.type = 'text';
   input.value = initial;
+  const actions: Array<{ label: string; value: string; cta?: boolean }> = [
+    { label: t('common.cancel'), value: 'cancel' },
+  ];
+  if (opts?.allowClear) actions.push({ label: t('mgr.titleClear'), value: 'clear' });
+  actions.push({ label: t('common.confirm'), value: 'ok', cta: true });
   return openFlowDialog({
     title: t('common.confirm'),
     message: '',
     body,
-    actions: [
-      { label: t('common.cancel'), value: 'cancel' },
-      { label: t('common.confirm'), value: 'ok', cta: true },
-    ],
-  }).then((v) => (v === 'ok' ? input.value : null));
+    actions,
+  }).then((v) =>
+    v === 'ok' ? { action: 'ok' as const, value: input.value }
+      : v === 'clear' ? { action: 'clear' as const, value: '' }
+      : null,
+  );
 }
 
 // issue 253：到期标签/可做题判定等纯口径随 markup 一并迁 render.ts（dueLabelOf/isPlayable/stageTagHtml/stageNum）
@@ -1371,7 +1388,7 @@ export class UIManager {
         } else if (kind === 'tag') {
           const raw = await promptText(this.app, t('mgr.batchTagPrompt'), '');
           if (!raw) return;
-          const tags = parseTagsInput(raw);
+          const tags = parseTagsInput(raw.value);
           if (!tags.length) return;
           for (const path of paths) {
             await this.dataManager.updateItem(path, (d) => {
@@ -1765,10 +1782,16 @@ export class UIManager {
       }
       return;
     }
-    const next = await promptText(this.app, t('mgr.titleEditPrompt'), current);
-    if (next === null) return;
+    const next = await promptText(this.app, t('mgr.titleEditPrompt'), current, { allowClear: true });
+    if (!next) return;
     try {
-      const ok = await dm.updateCardTitle(card.key, next.trim() || null);
+      if (next.action === 'clear') {
+        const ok = await dm.updateCardTitle(card.key, null);
+        notice(ok ? t('mgr.titleCleared') : t('mgr.titleFailed'), ok ? 'success' : 'warning');
+        if (ok) await this.refreshPanel();
+        return;
+      }
+      const ok = await dm.updateCardTitle(card.key, next.value.trim() || null);
       notice(ok ? t('mgr.titleSaved') : t('mgr.titleFailed'), ok ? 'success' : 'warning');
       if (ok) await this.refreshPanel();
     } catch (e) {

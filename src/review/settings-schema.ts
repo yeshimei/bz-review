@@ -1063,8 +1063,8 @@ export function reviewSettingsSchema(deps: { app: App; dataManager: ReviewDataMa
           // 出题子项：仅「用做题测难度」开启时显示（ticket 170 isChild 联动 + visibleWhen 兜底）
           { type: 'toggle', name: t('settings.quiz.multi'), desc: t('settings.quiz.multiDesc'), binding: { key: 'enableMultipleChoice' }, visibleWhen: (s) => s.forceQuizForReview === true, isChild: true },
           {
-            /* 2026-12-12 用户要求：AI 总是出多选，单选题要能占一半。
-               只控制「生成时单选题的比例」，不改已有的抽题比例（reviewCardQuizRatio）。 */
+            /* 2026-12-12 用户要求：AI 生成题目时单选题要能占一半。
+               只控制「生成时题型比例」，不改已有的复习抽题比例（reviewCardQuizRatio）。 */
             type: 'select',
             name: t('settings.quiz.singleShare'),
             desc: t('settings.quiz.singleShareDesc'),

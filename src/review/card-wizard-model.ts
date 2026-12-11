@@ -257,6 +257,42 @@ export function clipTitle(text: string, max = 40): string {
   return chars.slice(0, max).join('') + '…';
 }
 
+/** 批量制卡按来源笔记分组（2026-12-12 清单第 9 行）：同一篇笔记的草稿收进一组 */
+export interface WizardDraftGroup {
+  key: string;
+  title: string;
+  drafts: WizardDraft[];
+}
+
+function groupKeyOf(d: WizardDraft): string {
+  return d.sourceNote?.path || d.bookTitle || d.key;
+}
+
+function groupTitleOf(d: WizardDraft, key: string): string {
+  const path = d.sourceNote?.path;
+  if (path) return path.split('/').pop()?.replace(/\.md$/i, '') || key;
+  return d.bookTitle || key;
+}
+
+export function groupDraftsByNote(drafts: readonly WizardDraft[]): WizardDraftGroup[] {
+  const order: string[] = [];
+  const map = new Map<string, WizardDraft[]>();
+  for (const d of drafts) {
+    const key = groupKeyOf(d);
+    let pool = map.get(key);
+    if (!pool) {
+      pool = [];
+      map.set(key, pool);
+      order.push(key);
+    }
+    pool.push(d);
+  }
+  return order.map((key) => {
+    const pool = map.get(key) ?? [];
+    return { key, title: pool.length ? groupTitleOf(pool[0], key) : key, drafts: pool };
+  });
+}
+
 /** 草稿 → Review 的入库载荷（确认之后才调它） */
 export function draftToInput(d: WizardDraft): ReviewCardInput {
   const p: ReviewCardInput = {

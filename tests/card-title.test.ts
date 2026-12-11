@@ -93,4 +93,16 @@ describe('cardTitleOf：按方式取短标题', () => {
     );
     expect(got).toBe('relativity');
   });
+
+  it('首句关键词：只取第一个句子并去掉引用符号与句末标点（2026-12-12 清单第 8 行）', () => {
+    const got = cardTitleOf(card({ mode: 'plain', text: '> 婚姻是一座围城。城外的人想进去，城里的人想出来。' }));
+    expect(got).toBe('婚姻是一座围城');
+  });
+
+  it('长首句仍按 40 字收口', () => {
+    const long = '婚姻是一座围城'.repeat(10) + '。城外的人想进去。';
+    const got = cardTitleOf(card({ mode: 'plain', text: long }));
+    expect(got.length).toBeLessThanOrEqual(41);
+    expect(got.endsWith('…')).toBe(true);
+  });
 });
