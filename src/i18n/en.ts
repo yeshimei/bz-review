@@ -578,7 +578,7 @@ export const EN: Record<MsgKey, string> = {
   'wiz.editClozeLost': '{n} blank(s) could not be found in the new text and were cleared; please re-mark them on the confirmation page.',
   'wiz.generating': 'Generating ({done}/{total})',
   'wiz.fallback': 'AI did not produce this one, so a local fallback was used; go back to try again.',
-  'wiz.regenerating': 'Regenerating this card…',
+  'wiz.regenerating': 'Generating…',
   'wiz.fieldTitle': 'Title',
   'wiz.fieldFront': 'Front prompt',
   'wiz.fieldBody': 'Body',

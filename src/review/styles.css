@@ -2594,7 +2594,11 @@ input.bzrv-wiz-opt-in:focus { outline: none; color: var(--bzrv-text-1); }
   border: 1px solid var(--bzrv-border); background: transparent; color: var(--bzrv-text-3);
   font: inherit; font-size: var(--bzrv-font-caption);
   padding: 4px 9px; border-radius: var(--bzrv-radius-full); cursor: pointer;
+  display: inline-flex; align-items: center; gap: 5px;
+  white-space: nowrap; max-width: 100%;
 }
+.bzrv-wiz-mini-label { overflow: hidden; text-overflow: ellipsis; }
+.bzrv-wiz-mini .bzrv-wiz-spinner { width: 12px; height: 12px; border-width: 1.5px; }
 .bzrv-wiz-mini:hover:not(:disabled) { color: var(--bzrv-text-1); background: var(--bzrv-surface-2); }
 .bzrv-wiz-mini:disabled { opacity: 0.45; cursor: default; }
 .bzrv-wiz-mini.is-ai { color: var(--bzrv-accent); border-color: var(--bzrv-accent-border, var(--bzrv-border)); }

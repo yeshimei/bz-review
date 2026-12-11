@@ -795,14 +795,19 @@ class CardWizard {
 
     /* 2026-12-12（清单 1212 第 1 条）：确认题面的「AI 生成 / 重新生成」。
        手动制卡时是补内容，已用过模型时是换一版；两种情况都走同一个重生成。
-       点下即进 loading：文案变「生成中…」、disabled 不能重复点；成功 / 失败都恢复。 */
+       点下即进 loading：转圈 + 短标签「生成中…」、disabled 不能重复点；成功 / 失败都恢复。 */
     const genLoading = this.regenIndex === i;
     const gen = bar.createEl('button', {
       cls: 'bzrv-wiz-mini is-ai' + (genLoading ? ' is-loading' : ''),
-      text: genLoading ? t('wiz.regenerating') : d.generatedByAi === true ? t('wiz.aiRegen') : t('wiz.aiGen'),
     });
     gen.type = 'button';
     gen.disabled = this.busy || genLoading;
+    if (genLoading) {
+      gen.createDiv({ cls: 'bzrv-wiz-spinner' });
+      gen.createSpan({ cls: 'bzrv-wiz-mini-label', text: t('wiz.regenerating') });
+    } else {
+      gen.textContent = d.generatedByAi === true ? t('wiz.aiRegen') : t('wiz.aiGen');
+    }
     gen.addEventListener('click', () => void this.regen(i));
 
     if (d.mode === 'quiz') {

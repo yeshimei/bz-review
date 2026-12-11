@@ -586,7 +586,7 @@ export const ZH = {
   'wiz.editClozeLost': '有 {n} 个空位在新正文里找不到，已清掉；请在确认页重新挖。',
   'wiz.generating': '正在出题（{done}/{total}）',
   'wiz.fallback': '这张 AI 没生成出来，先用本地兜底出了一版；返回可以重试。',
-  'wiz.regenerating': '正在重新生成这一张…',
+  'wiz.regenerating': '生成中…',
   'wiz.fieldTitle': '标题',
   'wiz.fieldFront': '正面提醒',
   'wiz.fieldBody': '正文',
