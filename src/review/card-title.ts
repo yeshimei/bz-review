@@ -1,5 +1,5 @@
 /* ============================================================
- * bz · 划线卡的列表短标题（review/card-title.ts）
+ * bz · 卡片的列表短标题（review/card-title.ts）
  *
  * 同章十几张卡原来都写「围城 · 第一章」，用户在复习列表里分不清谁是谁。
  * 这里按制卡方式给每张卡取一句短标题——纯函数、不碰 obsidian，可被单测钉住。
@@ -16,15 +16,31 @@ function shortTitle(s: string): string {
   return clean.length > CARD_TITLE_MAX ? `${clean.slice(0, CARD_TITLE_MAX)}…` : clean;
 }
 
+/** 从库内路径取文件名（去扩展名、把连字符/下划线换成空格），用于媒体/遮挡卡兜底 */
+function fileNameOf(path: string): string {
+  const base = String(path ?? '').split(/[\\/]/).pop() ?? '';
+  const dot = base.lastIndexOf('.');
+  const stem = dot > 0 ? base.slice(0, dot) : base;
+  return stem.replace(/[-_]+/g, ' ').trim();
+}
+
 /**
- * 卡片在复习列表里显示的那行字（2026-11-20）。
+ * 卡片在复习列表里显示的那行字（2026-11-20，2026-12-12 调整优先级）。
+ *
+ * 显式标题（用户在菜单里生成/手改并保存的 `displayTitle`）优先：手改过的标题
+ * 不能被内容派生结果冲掉。没有显式标题时按卡面内容派生：
  *
  *   · 抽认卡 → 问句（qa.q 就是身份，不依赖 mode 是否盖章——md 导入的问答卡没 mode）；
  *   · 做题卡 → displayTitle（题目在独立题库、卡上拿不到，生成后回填第一题题干）；
- *   · 全文回忆 → 划线全文截断（没有 AI 内容，只能拿原文当身份）；
- *   · 老卡/其它 → 回落到书名·章节，最后才用全文截断。
+ *   · 挖空卡 → 挖空句，把 {{n}} 换成 ___；
+ *   · 媒体 / 遮挡卡 → 正面提示，再退回图片/音频文件名；
+ *   · 全文回忆 → 划线全文截断；老卡/其它 → 书名·章节，最后才用全文截断。
  */
 export function cardTitleOf(card: ReviewCard): string {
+  /* 显式标题优先：手改/生成后固定，后续派生不再覆盖 */
+  const explicit = shortTitle(card?.displayTitle ?? '');
+  if (explicit) return explicit;
+
   const mode = card?.mode;
   const q = card.qa?.q ?? '';
   if (q.trim()) return shortTitle(q);
@@ -35,8 +51,14 @@ export function cardTitleOf(card: ReviewCard): string {
   if (mode === 'cloze' && clozeText.trim()) {
     return shortTitle(clozeText.replace(/\{\{\d+\}\}/g, '___'));
   }
-  const explicit = shortTitle(card?.displayTitle ?? '');
-  if (explicit) return explicit;
+  /* 媒体 / 图片遮挡卡没有正文：先取正面提示，再退回图片/音频文件名 */
+  const hint = String(card?.frontHint ?? '').trim();
+  if (hint) return shortTitle(hint);
+  const mediaName =
+    fileNameOf(card?.media?.images?.[0] ?? '') ||
+    fileNameOf(card?.media?.audio ?? '') ||
+    fileNameOf(card?.occlusion?.image ?? '');
+  if (mediaName) return shortTitle(mediaName);
   const book = String(card?.bookTitle ?? '').trim();
   const chapter = String(card?.chapterTitle ?? '').trim();
   const source = book && chapter ? `${book} · ${chapter}` : book;

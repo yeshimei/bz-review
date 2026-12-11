@@ -46,6 +46,7 @@ import { isWholeNoteCard } from './note-source';
 import { DEFAULT_W } from './fsrs';
 import type { ReviewItem } from './data';
 import { ReviewDataManager } from './data';
+import { cardTitleOf } from './card-title';
 import {
   queueViewHtml, queueCardsHtml, reviewBarHtml, trashPageHtml,
   booksViewHtml, bookGroupsHtml, sortBookSummaries, managerViewHtml, panelHeadHtml, panelHeadBtnsHtml, panelActIsOn,
@@ -1477,11 +1478,20 @@ export class UIManager {
     /* 按来源更新：笔记选段、书内划线、媒体、遮挡都能回来源；手动卡没有来源 */
     const canSourceUpdate = cardSourceKind(it.card) !== 'none';
     const canReverse = !!it.card && mode === 'flashcard' && !!it.card.qa?.q && !it.card.reverseOf && !String(it.card.key ?? '').endsWith('#rev');
+    /* 标题菜单：无显式标题显示「生成标题」，已有标题显示「更换标题」；笔记条目不可用 */
+    const hasTitle = !!String(it.card?.displayTitle ?? '').trim();
     const actions: ManagerMenuAction[] = [
       { act: 'edit', label: t('mgr.editAction'), icon: 'pencil', disabled: !it.card, reason: t('mgr.reasonNoteEdit') },
       { act: 'source', label: t('mgr.updateSource'), icon: 'refresh-cw', disabled: !canSourceUpdate, reason: t('mgr.reasonSourceUpdate') },
       { act: 'template', label: t('mgr.template'), icon: 'layout-template', disabled: !canTemplate, reason: !it.card ? t('mgr.reasonNoteEdit') : t('mgr.reasonTemplate') },
       { act: 'reverse', label: t('mgr.reverse'), icon: 'repeat-2', disabled: !canReverse, reason: t('mgr.reasonReverse') },
+      {
+        act: 'title',
+        label: hasTitle ? t('mgr.titleReplace') : t('mgr.titleGenerate'),
+        icon: 'type',
+        disabled: !it.card,
+        reason: t('mgr.reasonNoteEdit'),
+      },
       { act: 'deck', label: t('mgr.deck'), icon: 'tags', sepBefore: true },
     ];
     /* 挂起/恢复是互斥状态操作：只摆当前能执行的那一个，别让菜单里同时出现一颗亮、一颗灰。 */
@@ -1515,6 +1525,9 @@ export class UIManager {
             break;
           case 'reverse':
             void this.createManagerReverse(it);
+            break;
+          case 'title':
+            void this.openManagerTitle(it);
             break;
           case 'deck':
             this.openManagerDeck(it, items);
@@ -1727,6 +1740,40 @@ export class UIManager {
         })();
       },
     });
+  }
+
+  /**
+   * 生成 / 更换卡片列表标题（2026-12-12）。
+   *
+   * 无标题时按卡面内容本地派生一句短标题（纯规则、不依赖 AI），写回后固定；
+   * 已有标题时弹窗手改，清空确认则回到按内容派生。手改过的标题不会被后续
+   * 自动生成或重载覆盖。
+   */
+  private async openManagerTitle(it: ReviewItem): Promise<void> {
+    const card = it.card;
+    if (!card || !this.dataManager) return;
+    const dm = this.dataManager;
+    const current = String(card.displayTitle ?? '').trim();
+    if (!current) {
+      const generated = cardTitleOf(card);
+      try {
+        const ok = await dm.updateCardTitle(card.key, generated);
+        notice(ok ? t('mgr.titleGenerated') : t('mgr.titleFailed'), ok ? 'success' : 'warning');
+        if (ok) await this.refreshPanel();
+      } catch (e) {
+        notifySaveError(e, t('ui.updateState'));
+      }
+      return;
+    }
+    const next = await promptText(this.app, t('mgr.titleEditPrompt'), current);
+    if (next === null) return;
+    try {
+      const ok = await dm.updateCardTitle(card.key, next.trim() || null);
+      notice(ok ? t('mgr.titleSaved') : t('mgr.titleFailed'), ok ? 'success' : 'warning');
+      if (ok) await this.refreshPanel();
+    } catch (e) {
+      notifySaveError(e, t('ui.updateState'));
+    }
   }
 
   private async createManagerReverse(it: ReviewItem): Promise<void> {
