@@ -1,15 +1,23 @@
 /**
- * 做题练习本轮选题（2026-12-12 清单第 4 行）：
- * batch=-1 随机一半；batch≤0 不限；batch>0 交错截断到 N。
+ * 做题练习选题（2026-12-12 清单第 4 行 / 口径收口）：
+ * - reviewBatchForScope：设置 quizReviewScope → pickRoundQuestions batch（half=-1 取一半，all=0 全部）；
+ * - batch=-1 洗牌取一半；batch≤0 不限；batch>0 交错截断到 N。
  */
 import { describe, expect, it } from 'vitest';
-import { pickRoundQuestions } from '../src/review/quiz-panel-round';
+import { pickRoundQuestions, reviewBatchForScope } from '../src/review/quiz-panel-round';
 
 const q = (n: number, note?: string) => ({
   question: `q${n}`,
   options: ['a', 'b'],
   correctIndices: [0],
   notePath: note,
+});
+
+describe('reviewBatchForScope：复习显示题量设置 → batch', () => {
+  it('half → 洗牌取一半（-1）；all → 全部（0）', () => {
+    expect(reviewBatchForScope('half')).toBe(-1);
+    expect(reviewBatchForScope('all')).toBe(0);
+  });
 });
 
 describe('pickRoundQuestions：本轮题量', () => {

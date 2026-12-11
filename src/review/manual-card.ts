@@ -22,6 +22,26 @@ export function manualBookTitle(): string {
   return t('manual.bookTitle');
 }
 
+/**
+ * 这张卡是不是创建面板手动做的（manual: / media: / occl: 前缀）。
+ * 手动卡没有真实出处，bookTitle 只是占位名；列表 / 确认页取标题时要把它隐掉，
+ * 不能把「手动创建」当书名显示出来。
+ */
+export function isManualCardKey(key: string): boolean {
+  const k = String(key ?? '');
+  return k.startsWith('manual:') || k.startsWith('media:') || k.startsWith('occl:');
+}
+
+/**
+ * 列表 / 抽屉里显示用的书名：手动卡返回空（占位名不显示），其余返回真实 bookTitle。
+ * 调用方再把空串过滤掉，回落到牌组 / 原文标题。
+ */
+export function displayBookTitle(card: { key?: string; bookTitle?: string } | null | undefined): string {
+  if (!card) return '';
+  if (isManualCardKey(String(card.key ?? ''))) return '';
+  return String(card.bookTitle ?? '').trim();
+}
+
 /** 创建面板的三种卡型（顺序＝段控件顺序） */
 export const CREATE_KINDS = ['text', 'media', 'occl'] as const;
 export type CreateKind = (typeof CREATE_KINDS)[number];

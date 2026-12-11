@@ -30,19 +30,17 @@ function isBatchQuestionShape(v: unknown): v is QuizQuestion {
 
 export class QuestionGenerator {
   /** 构建提示词（源码 L92-128 逐字；item 3 增 explain 字段：一句话解析+原文依据） */
-  buildPrompt(content: string, enableMultipleChoice: boolean, questionsPerNote: number, difficulty: string, singleShare: 'half' | 'all' = 'all'): string {
+  buildPrompt(content: string, enableMultipleChoice: boolean, questionsPerNote: number, difficulty: string): string {
     const truncated = content.slice(0, 3000);
-    /* 2026-12-12：单选题占比。允许多选且选了「一半」时才混多选，
-       其余情况（不允许多选 / 选择全部）一律只出单选题。 */
-    const mixMultiple = enableMultipleChoice && singleShare === 'half';
+    /* 2026-12-12 口径：允许多选时单选题固定占一半、其余多选；关掉多选则全部单选。
+       题型比例不是设置项，没有「全部单选」可选。 */
+    const mixMultiple = enableMultipleChoice;
     if (locale() !== 'zh') {
-      let typeHint = 'single choice (four options)';
+      let typeHint = 'single choice (four options, exactly one correct answer)';
       let structure = `{ "question": "question text", "options": ["A","B","C","D"], "correctIndices": [0], "explain": "one-sentence explanation + source evidence" }`;
       if (mixMultiple) {
-        typeHint = 'half single choice and half multiple choice; single-choice questions must be at least half';
+        typeHint = 'single choice makes up exactly half, the rest multiple choice; single-choice questions are at least half';
         structure = `{ "question": "question text", "options": ["A","B","C","D"], "correctIndices": [0, 2], "explain": "one-sentence explanation + source evidence" } (single-choice puts exactly one index here, multiple-choice two or three)`;
-      } else if (enableMultipleChoice) {
-        typeHint = 'single choice only (four options, exactly one correct answer)';
       }
       const countHint = questionsPerNote > 0
         ? `Generate exactly ${questionsPerNote} questions.`
@@ -71,7 +69,7 @@ ${truncated}`;
     let typeHint = '单选题（四选一）';
     let structure = `{ "question": "题目文本", "options": ["A选项","B选项","C选项","D选项"], "correctIndices": [0], "explain": "一句话解析+原文依据" }`;
     if (mixMultiple) {
-      typeHint = '单选题和多选题各占一半，单选题不少于一半';
+      typeHint = '单选题固定占一半，其余为多选题（单选题不少于一半）';
       structure = `{ "question": "题目文本", "options": ["A选项","B选项","C选项","D选项"], "correctIndices": [0, 2], "explain": "一句话解析+原文依据" }（单选题数组里只放 1 个索引，多选题放 2~3 个）`;
     }
     let countHint = '';
@@ -140,8 +138,8 @@ ${truncated}`;
   }
 
   /** 生成题目（单篇，源码 L139-159 逐字） */
-  async generate(noteContent: string, aiService: AIService, enableMultipleChoice: boolean, questionsPerNote: number, difficulty: string, singleShare: 'half' | 'all' = 'all'): Promise<QuizQuestion[]> {
-    const prompt = this.buildPrompt(noteContent, enableMultipleChoice, questionsPerNote, difficulty, singleShare);
+  async generate(noteContent: string, aiService: AIService, enableMultipleChoice: boolean, questionsPerNote: number, difficulty: string): Promise<QuizQuestion[]> {
+    const prompt = this.buildPrompt(noteContent, enableMultipleChoice, questionsPerNote, difficulty);
     const result = await aiService.json(prompt);
     const parsed: unknown = this.extractJSON(result);
     if (!isRecord(parsed)) throw new Error(t('quiz.error.noQuestions'));
@@ -169,12 +167,11 @@ ${truncated}`;
   }
 
   /** 批量提示词（源码 L162-191 逐字；item 3 增 explain 规则） */
-  buildBatchPrompt(notes: { id: string; content: string }[], enableMultipleChoice: boolean, questionsPerNote: number, difficulty: string, singleShare: 'half' | 'all' = 'all'): string {
-    const mixMultiple = enableMultipleChoice && singleShare === 'half';
+  buildBatchPrompt(notes: { id: string; content: string }[], enableMultipleChoice: boolean, questionsPerNote: number, difficulty: string): string {
+    const mixMultiple = enableMultipleChoice;
     if (locale() !== 'zh') {
-      let enTypeHint = 'single choice (four options)';
-      if (mixMultiple) enTypeHint = 'half single choice and half multiple choice; single-choice questions must be at least half';
-      else if (enableMultipleChoice) enTypeHint = 'single choice only (exactly one correct answer)';
+      let enTypeHint = 'single choice (four options, exactly one correct answer)';
+      if (mixMultiple) enTypeHint = 'single choice makes up exactly half, the rest multiple choice; single-choice questions are at least half';
       const enCountHint = questionsPerNote > 0 ? `Exactly ${questionsPerNote} per note.` : '3-6 per note.';
       let enDifficulty = '';
       if (difficulty === 'easy') enDifficulty = 'Generate basic concept questions, low difficulty.';
@@ -200,7 +197,7 @@ Note content: ${enNotesBlock}`;
     }
     let typeHint = '单选题（四选一）';
     if (mixMultiple) {
-      typeHint = '单选题和多选题各占一半（单选题不少于一半）';
+      typeHint = '单选题固定占一半，其余为多选题（单选题不少于一半）';
     }
     const countHint = questionsPerNote > 0 ? `每篇生成恰好 ${questionsPerNote} 道。` : '每篇生成 3~6 道。';
     let difficultyHint = '';
@@ -256,8 +253,8 @@ Note content: ${enNotesBlock}`;
   }
 
   /** 批量生成（源码 L193-212 逐字；G5：返回键归一到真实笔记路径） */
-  async generateBatch(notes: { id: string; content: string }[], aiService: AIService, enableMultipleChoice: boolean, questionsPerNote: number, difficulty: string, singleShare: 'half' | 'all' = 'all'): Promise<Record<string, QuizQuestion[]>> {
-    const prompt = this.buildBatchPrompt(notes, enableMultipleChoice, questionsPerNote, difficulty, singleShare);
+  async generateBatch(notes: { id: string; content: string }[], aiService: AIService, enableMultipleChoice: boolean, questionsPerNote: number, difficulty: string): Promise<Record<string, QuizQuestion[]>> {
+    const prompt = this.buildBatchPrompt(notes, enableMultipleChoice, questionsPerNote, difficulty);
     const result = await aiService.json(prompt);
     const parsed: unknown = this.extractJSON(result);
     /* 体检 C10：与单篇 generate 同口径先收窄。模型偶尔不按「{笔记ID: 题目[]}」

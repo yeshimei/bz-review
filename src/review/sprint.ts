@@ -26,6 +26,7 @@ import { mountIcons } from '../core/ui';
 import { escManager } from '../core/esc-manager';
 import type { ReviewItem } from './data';
 import type { QuizQuestion } from './quiz-core/manager';
+import { gradeQuizPick } from './quiz-core/grading';
 import type { QuizMasterUI } from './quiz-core/session';
 import { ratingName, t } from '../i18n'; // 评级名与文案单一来源（「简单」与评级条/统计一致）
 import {
@@ -431,7 +432,7 @@ export class SprintSession {
     }
     q.answered = true;
     q.sel = new Set([idx]);
-    const correct = idx === question.correctIndices[0];
+    const correct = gradeQuizPick([idx], question.correctIndices);
     q.lastCorrect = correct;
     this.consume(question, correct);
   }
@@ -448,8 +449,7 @@ export class SprintSession {
     }
     q.answered = true;
     const sel = Array.from(q.sel).sort();
-    const correctArr = question.correctIndices.slice().sort();
-    const correct = sel.length === correctArr.length && sel.every((v, i) => v === correctArr[i]);
+    const correct = gradeQuizPick(sel, question.correctIndices);
     q.lastCorrect = correct;
     this.consume(question, correct);
   }

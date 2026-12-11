@@ -11,6 +11,7 @@ import type { CardMode } from './card-mode';
 import type { ReviewCardInput } from './reader-api';
 import type { QuizQuestion } from './quiz-core/manager';
 import type { CardContentDraft } from './card-ai';
+import { isManualCardKey } from './manual-card';
 import { t as tr, type MsgKey } from '../i18n/strings';
 
 /** 统一弹窗里可选的方式（其余方式老卡照常复习，但不再从这里新造） */
@@ -271,6 +272,8 @@ function groupKeyOf(d: WizardDraft): string {
 function groupTitleOf(d: WizardDraft, key: string): string {
   const path = d.sourceNote?.path;
   if (path) return path.split('/').pop()?.replace(/\.md$/i, '') || key;
+  /* 手动卡的 bookTitle 是占位名，分组标题留空由界面隐掉，不显示「手动创建」 */
+  if (isManualCardKey(d.key)) return '';
   return d.bookTitle || key;
 }
 

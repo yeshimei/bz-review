@@ -32,6 +32,7 @@ import {
 } from './card-ai';
 import { defaultCardMethod } from './card-mode';
 import { generateOneQuizQuestion, QUIZ_OPTIONS_MIN, QUIZ_OPTIONS_MAX } from './card-quiz';
+import { isManualCardKey } from './manual-card';
 import { ruleCloze } from './cloze';
 import { paraTextLength, textOffsetIn } from './cloze-dom';
 import type { ReviewCard } from './data';
@@ -200,9 +201,9 @@ class CardWizard {
   private generating = false;
   private genDone = 0;
   private fillIndex = -1;
+  /** 正在走 AI「生成 / 重新生成」的那张草稿下标（-1 = 空闲）；按钮 loading 态按它判定 */
+  private regenIndex = -1;
   private remember = false;
-  /** 本批 / 下次制卡默认走 AI 还是手写（2026-12-12 清单第 10 行：记住上次选择） */
-  private preferAi: boolean;
   /** 这一屏确认页是因为「新卡默认方式」直接进来的（不是用户在方式屏点的） */
   private presetMode: WizardMode | null = null;
   /** 批量审核进度：真的滚到过视口的卡（按 key 记，重画不丢） */
@@ -237,7 +238,6 @@ class CardWizard {
         ? (preset as WizardMode)
         : 'flashcard';
     }
-    this.preferAi = getSettings().aiCardDefault !== false;
   }
 
   open(): void {
@@ -544,7 +544,6 @@ class CardWizard {
         text: presetModeNote(modeLabelOf(this.presetMode), this.sources.length),
       });
     }
-    this.renderAiModeToggle(body);
 
     if (this.generating) {
       const bar = body.createDiv({ cls: 'bzrv-wiz-genbar' });
@@ -568,7 +567,9 @@ class CardWizard {
         const collapsed = this.collapsed.has(g.key);
         const head = section.createDiv({ cls: 'bzrv-wiz-group-head' });
         head.createSpan({ cls: 'bzrv-wiz-group-arrow', text: collapsed ? '▸' : '▾' });
-        head.createSpan({ cls: 'bzrv-wiz-group-title', text: g.title });
+        if (g.title) {
+          head.createSpan({ cls: 'bzrv-wiz-group-title', text: g.title });
+        }
         head.createSpan({ cls: 'bzrv-wiz-group-count', text: String(g.drafts.length) });
         head.addEventListener('click', () => this.toggleGroup(g.key));
         const groupBody = section.createDiv({ cls: 'bzrv-wiz-group-body' + (collapsed ? ' is-collapsed' : '') });
@@ -623,10 +624,14 @@ class CardWizard {
     const box = createDiv({ cls: 'bzrv-wiz-card' });
     box.dataset.key = d.key;
     const head = box.createDiv({ cls: 'bzrv-wiz-card-head' });
-    head.createSpan({
-      cls: 'bzrv-wiz-card-title',
-      text: `${i + 1}. ${d.chapterTitle || d.bookTitle}`,
-    });
+    /* 手动卡没有真实出处，bookTitle 只是占位名：标题行整行隐掉，不把「手动创建」当书名显示。 */
+    const headTitle = (d.chapterTitle || d.bookTitle || '').trim();
+    if (!isManualCardKey(d.key) && headTitle) {
+      head.createSpan({
+        cls: 'bzrv-wiz-card-title',
+        text: `${i + 1}. ${headTitle}`,
+      });
+    }
     const state = this.states[i] ?? 'new';
     head.createSpan({
       cls: 'bzrv-wiz-tag is-' + state,
@@ -780,51 +785,6 @@ class CardWizard {
     this.render();
   }
 
-  /** 确认页的「手动 / AI 自动」切换：记住上次选择并写回设置，下次制卡沿用（清单第 10 行） */
-  private renderAiModeToggle(body: HTMLElement): void {
-    if (this.opts.edit || this.opts.target || !modeNeedsAI(this.mode)) return;
-    const row = body.createDiv({ cls: 'bzrv-wiz-aipref' });
-    const seg = row.createDiv({ cls: 'bzrv-segmented' });
-    seg.setAttribute('role', 'radiogroup');
-    const mk = (label: string, value: boolean): void => {
-      const b = seg.createEl('button', {
-        cls: 'bzrv-segmented-btn' + (this.preferAi === value ? ' is-on' : ''),
-        text: label,
-      });
-      b.type = 'button';
-      b.setAttribute('role', 'radio');
-      b.setAttribute('aria-checked', String(this.preferAi === value));
-      b.addEventListener('click', () => void this.setPreferAi(value));
-    };
-    mk(t('wiz.manual'), false);
-    mk(t('wiz.autoAi'), true);
-    row.createSpan({ cls: 'bzrv-wiz-aipref-hint', text: t('wiz.preferAiNote') });
-  }
-
-  private async setPreferAi(value: boolean): Promise<void> {
-    if (this.busy) return;
-    this.preferAi = value;
-    const settings = getSettings();
-    settings.aiCardDefault = value;
-    await saveSettings().catch(() => undefined);
-    if (value) {
-      /* 切到 AI 自动：只把还是手写的草稿补成 AI 题面，已手改的 AI 卡不动 */
-      await this.regenManualDrafts();
-    } else {
-      this.render();
-    }
-  }
-
-  /** 把本批还没走过模型的草稿逐一补成 AI 题面（批量切换 / 手动补内容共用） */
-  private async regenManualDrafts(): Promise<void> {
-    for (let i = 0; i < this.drafts.length; i += 1) {
-      if (this.cancelled) return;
-      const d = this.drafts[i];
-      if (!d || d.generatedByAi === true) continue;
-      await this.regen(i);
-    }
-  }
-
   private renderTools(body: HTMLElement, i: number): void {
     /* 编辑页不出这些工具：换题面 / 补 AI 内容走返回方式页，别在这里混着 */
     if (this.opts.edit) return;
@@ -834,13 +794,15 @@ class CardWizard {
     const bar = body.createDiv({ cls: 'bzrv-wiz-tools' });
 
     /* 2026-12-12（清单 1212 第 1 条）：确认题面的「AI 生成 / 重新生成」。
-       手动制卡时是补内容，已用过模型时是换一版；两种情况都走同一个重生成。 */
+       手动制卡时是补内容，已用过模型时是换一版；两种情况都走同一个重生成。
+       点下即进 loading：文案变「生成中…」、disabled 不能重复点；成功 / 失败都恢复。 */
+    const genLoading = this.regenIndex === i;
     const gen = bar.createEl('button', {
-      cls: 'bzrv-wiz-mini is-ai',
-      text: d.generatedByAi === true ? t('wiz.aiRegen') : t('wiz.aiGen'),
+      cls: 'bzrv-wiz-mini is-ai' + (genLoading ? ' is-loading' : ''),
+      text: genLoading ? t('wiz.regenerating') : d.generatedByAi === true ? t('wiz.aiRegen') : t('wiz.aiGen'),
     });
     gen.type = 'button';
-    gen.disabled = this.busy;
+    gen.disabled = this.busy || genLoading;
     gen.addEventListener('click', () => void this.regen(i));
 
     if (d.mode === 'quiz') {
@@ -875,6 +837,7 @@ class CardWizard {
     if (!(await aiReadyOrGuide(t('ui.regenNeedsAi'), { beforeOpen: () => this.close() }))) return;
     this.busy = true;
     this.fillIndex = i;
+    this.regenIndex = i;
     this.render();
     let generated: CardContentDraft | null = null;
     try {
@@ -884,6 +847,7 @@ class CardWizard {
     }
     this.busy = false;
     this.fillIndex = -1;
+    this.regenIndex = -1;
     if (this.cancelled) return;
     if (!generated) {
       this.render();
@@ -892,12 +856,6 @@ class CardWizard {
     }
     d.generatedByAi = true;
     d.aiFailed = false;
-    /* 手动草稿主动走了一次模型：记住这次选择，下次制卡默认 AI 自动 */
-    this.preferAi = true;
-    if (getSettings().aiCardDefault !== true) {
-      getSettings().aiCardDefault = true;
-      await saveSettings().catch(() => undefined);
-    }
     if (d.mode === 'flashcard') {
       d.front = String(generated.qa?.q ?? '').trim() || d.front;
     } else if (d.mode === 'quiz') {

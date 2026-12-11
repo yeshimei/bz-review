@@ -225,10 +225,10 @@ export default interface BzSettings {
   /** 做题家：出题难度 */
   difficulty: string;
   /**
-   * AI 生成题目时的题型比例（2026-12-12 用户要求）。
-   * 'all' = 全部单选题（默认），'half' = 单选与多选各占一半；只在允许多选时才有效果。
+   * 复习会话显示题量（2026-12-12 用户拍板）：'all' = 总题库全部带上（默认），
+   * 'half' = 洗牌后只取一半。只控制复习/练习会话实际取题数量，不影响 AI 题型比例。
    */
-  quizSingleShare: 'half' | 'all';
+  quizReviewScope: 'half' | 'all';
 
   // ===== AI（划线卡的抽认卡与出题要用）=====
   aiProvider: string;
@@ -340,8 +340,8 @@ export const DEFAULT_SETTINGS: BzSettings = {
   enableMultipleChoice: true,
   shuffleQuestions: true,
   difficulty: 'medium',
-  /* 默认全出单选题：用户 2026-12-12 拍板，需要混多选时再手动切「一半」 */
-  quizSingleShare: 'all',
+  /* 默认复习会话带上全部题目；需要刷一半时再切「一半」 */
+  quizReviewScope: 'all',
 
   aiProvider: '',
   aiApiKeys: {},

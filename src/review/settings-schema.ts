@@ -1063,23 +1063,22 @@ export function reviewSettingsSchema(deps: { app: App; dataManager: ReviewDataMa
           // 出题子项：仅「用做题测难度」开启时显示（ticket 170 isChild 联动 + visibleWhen 兜底）
           { type: 'toggle', name: t('settings.quiz.multi'), desc: t('settings.quiz.multiDesc'), binding: { key: 'enableMultipleChoice' }, visibleWhen: (s) => s.forceQuizForReview === true, isChild: true },
           {
-            /* 2026-12-12 用户要求：AI 生成题目时单选题要能占一半。
-               只控制「生成时题型比例」，不改已有的复习抽题比例（reviewCardQuizRatio）。 */
+            /* 2026-12-12 用户拍板：复习会话显示题量（一半 / 全部，默认全部）。
+               独立设置，只控制复习/练习取题数量，不改 AI 题型比例；放在做题卡组内，
+               不挂「用做题测难度」子项——不开做题也能管刷多少题。 */
             type: 'select',
-            name: t('settings.quiz.singleShare'),
-            desc: t('settings.quiz.singleShareDesc'),
-            visibleWhen: (s) => s.forceQuizForReview === true && s.enableMultipleChoice !== false,
-            isChild: true,
+            name: t('settings.quiz.reviewScope'),
+            desc: t('settings.quiz.reviewScopeDesc'),
             binding: {
-              get: () => ((getSettings()).quizSingleShare === 'half' ? 'half' : 'all'),
+              get: () => ((getSettings()).quizReviewScope === 'half' ? 'half' : 'all'),
               set: (v: string) => {
-                (getSettings()).quizSingleShare = v === 'half' ? 'half' : 'all';
+                (getSettings()).quizReviewScope = v === 'half' ? 'half' : 'all';
               },
               save: () => saveSettings(),
             },
             options: [
-              { value: 'all', label: t('settings.quiz.singleAll') },
-              { value: 'half', label: t('settings.quiz.singleHalf') },
+              { value: 'all', label: t('settings.quiz.reviewAll') },
+              { value: 'half', label: t('settings.quiz.reviewHalf') },
             ],
           },
           // 数量语义行口径对齐全域（深审新-14①）：number 行 + min 钳制（原 text 行可输 -5/abc）。

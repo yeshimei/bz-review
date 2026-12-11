@@ -7,6 +7,14 @@
  */
 import type { QuizQuestion } from './quiz-core/manager';
 
+/** 复习会话显示题量（设置项 quizReviewScope）：'all' = 全部，'half' = 一半 */
+export type QuizReviewScope = 'half' | 'all';
+
+/** 设置口径 → pickRoundQuestions 的 batch 取值：half = 洗牌取一半，all = 不限全部 */
+export function reviewBatchForScope(scope: QuizReviewScope): number {
+  return scope === 'half' ? -1 : 0;
+}
+
 export function pickRoundQuestions(
   all: QuizQuestion[],
   batch: number,
