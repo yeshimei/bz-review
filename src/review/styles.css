@@ -2562,24 +2562,56 @@ body.is-mobile .bzrv-cs-rate-key { display: none; }
 .bzrv-wiz-q-del:hover { background: var(--bzrv-surface-2); color: var(--bzrv-text-1); }
 .bzrv-wiz-opts { display: flex; flex-direction: column; gap: 3px; }
 .bzrv-wiz-opt {
-  display: flex; align-items: baseline; gap: 7px;
+  position: relative; display: flex; align-items: center; gap: 8px;
   font-size: var(--bzrv-font-meta); color: var(--bzrv-text-3);
-  padding: 2px 6px; border-radius: var(--bzrv-radius-xs);
+  padding: 5px 8px; border: 1px solid transparent; border-radius: var(--bzrv-radius-xs);
+  transition: background 0.12s ease, border-color 0.12s ease;
 }
-.bzrv-wiz-opt.is-correct { background: var(--bzrv-accent-soft); color: var(--bzrv-text-1); }
-.bzrv-wiz-opt-k { flex: none; font-variant-numeric: tabular-nums; opacity: 0.8; }
-/* 2026-12-12：题面可改后，A/B/C/D 是切换正确项的按钮，选项本身是输入框 */
+.bzrv-wiz-opt:hover { background: var(--bzrv-surface-2); }
+.bzrv-wiz-opt.is-correct {
+  background: var(--bzrv-accent-soft);
+  border-color: var(--bzrv-accent-line);
+  color: var(--bzrv-text-1);
+}
+/* 2026-12-12：选中行左侧加竖条，和方形复选框一起把“已选”说清楚 */
+.bzrv-wiz-opt.is-correct::before {
+  content: ""; position: absolute; left: 0; top: 8px; bottom: 8px; width: 3px;
+  border-radius: 2px; background: var(--bzrv-accent);
+}
 button.bzrv-wiz-opt-k {
+  flex: none; display: inline-flex; align-items: center; gap: 6px;
   border: 0; background: transparent; color: inherit; font: inherit;
-  padding: 0 2px; cursor: pointer; border-radius: var(--bzrv-radius-xs);
+  padding: 2px; cursor: pointer; border-radius: var(--bzrv-radius-xs);
 }
-button.bzrv-wiz-opt-k:hover { background: var(--bzrv-surface-2); opacity: 1; }
+button.bzrv-wiz-opt-k:hover { background: var(--bzrv-surface-2); }
+button.bzrv-wiz-opt-k:focus-visible { outline: 2px solid var(--bzrv-accent); outline-offset: 1px; }
+.bzrv-wiz-opt-box {
+  width: 16px; height: 16px; flex: none; display: grid; place-items: center;
+  border: 1.5px solid var(--bzrv-border); border-radius: 4px; background: transparent;
+  transition: background 0.12s ease, border-color 0.12s ease;
+}
+.bzrv-wiz-opt-box::after {
+  content: ""; width: 8px; height: 4px; opacity: 0;
+  border-left: 2px solid #fff; border-bottom: 2px solid #fff;
+  transform: rotate(-45deg) translateY(-1px);
+}
+.bzrv-wiz-opt.is-correct .bzrv-wiz-opt-box { background: var(--bzrv-accent); border-color: var(--bzrv-accent); }
+.bzrv-wiz-opt.is-correct .bzrv-wiz-opt-box::after { opacity: 1; }
+.bzrv-wiz-opt-letter {
+  min-width: 10px; text-align: center; font-size: 12px;
+  font-variant-numeric: tabular-nums; color: var(--bzrv-text-3);
+}
+.bzrv-wiz-opt.is-correct .bzrv-wiz-opt-letter { color: var(--bzrv-accent); font-weight: 600; }
 .bzrv-wiz-opt-t { flex: 1 1 auto; }
 input.bzrv-wiz-opt-in {
   border: 0; background: transparent; padding: 0; min-width: 0;
   color: inherit; font: inherit;
 }
-input.bzrv-wiz-opt-in:focus { outline: none; color: var(--bzrv-text-1); }
+input.bzrv-wiz-opt-in:focus,
+input.bzrv-wiz-opt-in:focus-visible {
+  outline: none; border: 0; box-shadow: none; background: transparent;
+  color: var(--bzrv-text-1);
+}
 .bzrv-wiz-opt-mark { flex: none; color: var(--bzrv-accent); }
 .bzrv-wiz-opt-del {
   flex: none; border: 0; background: transparent; color: var(--bzrv-text-3);

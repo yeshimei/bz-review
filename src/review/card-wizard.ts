@@ -716,10 +716,14 @@ class CardWizard {
     q.options.forEach((o, oi) => {
       const line = opts.createDiv({ cls: 'bzrv-wiz-opt' });
       if (q.correctIndices.includes(oi)) line.addClass('is-correct');
-      const key = line.createEl('button', { cls: 'bzrv-wiz-opt-k', text: String.fromCharCode(65 + oi) });
+      const key = line.createEl('button', { cls: 'bzrv-wiz-opt-k' });
       key.type = 'button';
       key.setAttribute('aria-pressed', q.correctIndices.includes(oi) ? 'true' : 'false');
       key.title = t('wiz.toggleCorrect');
+      /* 2026-12-12：多选正确项改成方形复选框（作者选定方案 A）——方框表达“可多选”，
+         字母只是选项身份，不再靠浅色底和行尾小勾猜状态。 */
+      key.createSpan({ cls: 'bzrv-wiz-opt-box' });
+      key.createSpan({ cls: 'bzrv-wiz-opt-letter', text: String.fromCharCode(65 + oi) });
       const paint = (): void => {
         const on = q.correctIndices.includes(oi);
         line.toggleClass('is-correct', on);
