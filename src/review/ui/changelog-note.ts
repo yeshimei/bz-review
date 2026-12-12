@@ -356,7 +356,8 @@ const STAT_ICON_SHIELD =
  * 外壳带描边 + 悬停反馈 + 右侧小箭头，让人一眼看出是能点的。
  */
 const PIN_REWARD = 7;
-const PIN_PRO = 54;
+/* 高级用户 = 赞助人 + 自己卖的单数（2026-12-13 作者定）：46 + 4（review 单品）+ 6（reader+review 捆绑包）= 56 */
+const PIN_PRO = 56;
 const PIN_PATRONS = 46;
 function statsHtml(_data: BzrData | null): string {
   const c = copy();
