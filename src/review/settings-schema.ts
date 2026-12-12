@@ -967,29 +967,9 @@ export function reviewSettingsSchema(deps: { app: App; dataManager: ReviewDataMa
               { value: 'cloze', label: t('mode.cloze') },
             ],
           },
-          {
-            type: 'select',
-            name: t('settings.cards.quizRatio'),
-            desc: t('settings.cards.quizRatioDesc'),
-            binding: {
-              get: () =>
-                String(Math.min(4, Math.max(2, Math.round(Number((getSettings()).reviewCardQuizRatio) || 3)))),
-              set: (v: string) => {
-                (getSettings()).reviewCardQuizRatio = Math.min(
-                  4,
-                  Math.max(2, Math.round(Number(v) || 3))
-                );
-              },
-              save: () => saveSettings(),
-            },
-            options: [
-              { value: '2', label: t('settings.cards.ratioHalf') },
-              { value: '3', label: t('settings.cards.ratioThird') },
-              { value: '4', label: t('settings.cards.ratioQuarter') },
-            ],
-            visibleWhen: (s) => s.reviewCardDefaultMethod === 'quiz',
-            isChild: true,
-          },
+          /* 2026-12-12：原「每轮抽题比例」行删除——划线卡做题的题量统一跟
+             「复习时显示的题目（一半 / 全部）」走，不再留第二套比例开关。
+             字段 reviewCardQuizRatio 仍保留在设置里，仅兼容老数据，不参与题量。 */
         ],
       },
       {

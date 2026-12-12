@@ -26,7 +26,11 @@ import type { CardMode } from './card-mode';
 export type { CardMode } from './card-mode';
 export { CARD_MODES, cardModeOf, defaultCardMethod, isCardMode, modeOfCard } from './card-mode';
 
-/** 每轮抽题比例（分母）：2=一半、3=三分之一、4=四分之一 */
+/** 复习题量口径 → 抽题比例（全部 = 1、一半 = 2）；划线卡做题 2026-12-12 起按它取题 */
+export { cardQuizRatioForScope } from './card-quiz';
+
+/** 老「每轮抽题比例」（分母）：2=一半、3=三分之一、4=四分之一。
+ *  只留兼容老数据 / 老调用方，划线卡做题已改走 cardQuizRatioForScope。 */
 export function cardQuizRatioOf(settings?: unknown): number {
   const s: unknown = settings ?? tryGetSettings();
   const ratio = s && typeof s === 'object' && 'reviewCardQuizRatio' in s

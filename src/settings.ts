@@ -153,7 +153,8 @@ export default interface BzSettings {
   reviewRemindLast: string;
   /** 低配/纯文字：分析改走文字报告，不跑动效 */
   reviewAnalysisPlain: boolean;
-  /** 做题时每轮抽题比例（1/3、1/2…） */
+  /** 旧「做题每轮抽题比例」（1/3、1/2…）。2026-12-12 起划线卡做题改由
+   *  quizReviewScope（一半 / 全部）决定题量；本字段只兼容老数据，不再生效。 */
   reviewCardQuizRatio: number;
   /**
    * 挖空卡的复习形态（2026-12-01，全局）。

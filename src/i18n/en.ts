@@ -193,11 +193,6 @@ export const EN: Record<MsgKey, string> = {
   'settings.cards.defaultMethodDesc': 'How new cards are made; "Ask every time" asks for each card',
   'settings.cards.defaultMethodHelp': 'The form of a card is fixed at the moment it is added and every later review follows it; flashcards and quiz cards can coexist in one plan.\n"Ask every time": each add shows a chooser (with a "do not ask again" checkbox). Pick a method: adds stop asking and use it directly.\nExisting cards are untouched; to change one, edit that card and pick another method under “Choose a review method”.',
   'settings.cards.method.manual': 'Ask every time (default)',
-  'settings.cards.quizRatio': 'Questions drawn each round',
-  'settings.cards.quizRatioDesc': 'The question bank is fixed; each round draws only part of it',
-  'settings.cards.ratioHalf': 'Half',
-  'settings.cards.ratioThird': 'A third',
-  'settings.cards.ratioQuarter': 'A quarter',
 
   /* ── Settings: cloze ────────────────────────────────────── */
   'settings.cloze.style': 'Review form',
@@ -225,7 +220,7 @@ export const EN: Record<MsgKey, string> = {
   'settings.quiz.multi': 'Allow multiple choice',
   'settings.quiz.multiDesc': 'AI may generate multiple-choice questions; off means single choice only',
   'settings.quiz.reviewScope': 'Questions shown in review',
-  'settings.quiz.reviewScopeDesc': 'Show half or all questions from the bank in a review session; defaults to all. This controls how many are picked, not the question-type ratio',
+  'settings.quiz.reviewScopeDesc': 'Show half or all questions from the bank in a review or practice session; defaults to all. Applies to highlight cards and quiz practice, and controls how many are picked, not the question-type ratio',
   'settings.quiz.reviewAll': 'All',
   'settings.quiz.reviewHalf': 'Half',
   'settings.quiz.perNote': 'Questions per note',

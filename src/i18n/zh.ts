@@ -201,11 +201,6 @@ export const ZH = {
   'settings.cards.defaultMethodDesc': '加卡时用哪种方式制卡；选「每次问我」就每张都问一遍',
   'settings.cards.defaultMethodHelp': '这张卡做成什么形式，在「加入复习那一刻」定下来，之后复习就按它走，同一份计划里抽认卡、做题卡可以并存。\n选「每次问我」：每次加卡都弹一个选择框（里面可以勾「以后别再问」）；选了具体方式：加卡不再打扰，直接按它制。\n已经建好的老卡不受影响，换方式请编辑那张卡，在「选一种复习方式」里改。',
   'settings.cards.method.manual': '每次问我（默认）',
-  'settings.cards.quizRatio': '每轮抽题比例',
-  'settings.cards.quizRatioDesc': '题库固定，每轮只抽其中一部分',
-  'settings.cards.ratioHalf': '一半',
-  'settings.cards.ratioThird': '三分之一',
-  'settings.cards.ratioQuarter': '四分之一',
 
   /* ── 设置页：挖空卡 ──────────────────────────────────────── */
   'settings.cloze.style': '复习形式',
@@ -233,7 +228,7 @@ export const ZH = {
   'settings.quiz.multi': '允许多选题',
   'settings.quiz.multiDesc': '开启后 AI 可能出多选题，关闭则只出单选题',
   'settings.quiz.reviewScope': '复习时显示的题目',
-  'settings.quiz.reviewScopeDesc': '复习会话从总题库显示一半还是全部，默认全部；只控制取题数量，不改题型比例',
+  'settings.quiz.reviewScopeDesc': '复习/练习会话从题库显示一半还是全部，默认全部；划线卡与做题练习都按它取题，不改题型比例',
   'settings.quiz.reviewAll': '全部',
   'settings.quiz.reviewHalf': '一半',
   'settings.quiz.perNote': '每篇笔记出题数量',
