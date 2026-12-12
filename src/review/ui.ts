@@ -88,7 +88,7 @@ import { SprintSession } from './sprint';
 import type { SprintMode } from './sprint';
 import { CardSession } from './card-session';
 import { generateFlashcard } from './flashcard';
-import { cardModeOf, cardQuizRatioOf, modeOfCard, safeMakeAI } from './card-ai';
+import { cardModeOf, cardQuizRatioForScope, modeOfCard, safeMakeAI } from './card-ai';
 import { generateReverseDraft } from './reverse-ai';
 import { cardSourceKind, readCardSource, type CardSourceResult } from './source-update';
 import { clozeToRanges } from './cloze-edit';
@@ -2685,7 +2685,9 @@ export class UIManager {
       host: container,
       queue,
       mode,
-      ratio: cardQuizRatioOf(),
+      /* 划线卡做题的题量跟「复习时显示的题目」走：全部 = 整库全出，一半 = 取一半；
+         旧的「每轮抽题比例」只兼容老数据，不再参与（2026-12-12 用户反馈）。 */
+      ratio: cardQuizRatioForScope(getSettings().quizReviewScope === 'half' ? 'half' : 'all'),
       onRate: async (item, rating) => {
         await reviewApp.markReview(item.filePath, rating, { autoPending: true });
       },

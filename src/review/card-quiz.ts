@@ -288,9 +288,19 @@ export async function generateOneQuizQuestion(
 }
 
 /**
+ * 复习题量口径 → 抽题比例（2026-12-12 用户反馈：划线卡也要认「复习时显示的题目」）。
+ *
+ * 全部 = 比例 1（整库全出），一半 = 比例 2（洗牌后取一半）。旧「每轮抽题比例」
+ * 设置退役，字段留着兼容老数据，不再决定题量。
+ */
+export function cardQuizRatioForScope(scope: 'half' | 'all'): number {
+  return scope === 'half' ? 2 : 1;
+}
+
+/**
  * 这一轮抽哪几道。
  *
- * 固定抽三分之一（至少一道）：题库 15 道就抽 5 道，3 道就抽 1 道。洗牌用
+ * 按比例取（至少一道）：比例 1 = 整库全出，2 = 一半，3 = 三分之一。洗牌用
  * 调用方给的随机源，测试里好钉住。
  */
 export function pickCardQuestions(

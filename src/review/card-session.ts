@@ -152,7 +152,7 @@ export interface CardSessionOpts {
   queue: ReviewItem[];
   /** 三种方式之一；缺省按抽认卡 */
   mode?: CardMode;
-  /** 做题每轮抽多少（分母） */
+  /** 做题每轮抽多少（分母；1 = 全部，2 = 一半）——由「复习时显示的题目」换算 */
   ratio?: number;
   /** 评完一条：写排期（由调用方负责落盘） */
   onRate: (item: ReviewItem, rating: Rating) => Promise<void>;
