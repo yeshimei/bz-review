@@ -56,6 +56,23 @@ export function releaseEntryCount(release: ChangelogRelease): number {
  */
 export const CHANGELOG_RELEASES: readonly ChangelogRelease[] = [
   {
+    version: '1.3.0',
+    date: '2026-12-13',
+    added: [
+      { domain: '制卡默认 AI', text: '抽认卡、做题、挖空进确认页前先由 AI 出题面；想自己写可以在设置里关掉，再按需点「AI 生成」。' },
+      { domain: '短标题', text: '管理页可以给卡片生成、更换或手写短标题，清空后回到按卡面内容派生。' },
+      { domain: '跳过', text: '复习会话多一个「跳过」，把当前卡移到本轮队尾，不评级、不写记录。' },
+      { domain: '断点续接', text: '中途退出（退出按钮 / ESC / 回队列）保留剩余队列，重开还是那张卡、那个进度。' },
+      { domain: '分组折叠', text: '制卡确认页按笔记分组，点组头就能收起，长批次不用一路滚。' },
+    ],
+    improved: [
+      { domain: '做题卡可编辑', text: '确认页能直接改题干、选项和正确答案，选项可在 2–4 个之间增减。' },
+      { domain: '多选判分', text: '手动做题卡也能设多个正确项，选项改成方形复选框；AI 题与手动题用同一套判分，少选、多选都算错。' },
+      { domain: '单选题比例', text: '允许多选时单选题固定占一半，关闭多选则全部单选，AI 出题按这个口径走。' },
+      { domain: '复习题量', text: '做题练习与划线卡的取题数量独立成「一半 / 全部」，默认全部；选「全部」就是整库。' },
+    ],
+  },
+  {
     version: '1.2.0',
     date: '2026-12-05',
     added: [
