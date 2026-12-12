@@ -14,6 +14,10 @@
 import type { App } from 'obsidian';
 import { isExcludedPath } from '../core/path-picker';
 import type { QuizQuestion } from './quiz-core/manager';
+import { pickRoundQuestions, reviewBatchForScope } from './quiz-panel-round';
+
+export { pickRoundQuestions, reviewBatchForScope };
+export type { QuizReviewScope } from './quiz-panel-round';
 
 /** 整库笔记清单（md；环境目录子树剪枝；路径升序稳定输出） */
 export function listVaultNotes(app: App): string[] {
@@ -85,30 +89,3 @@ export async function collectQuestionsForNotes(
   return out;
 }
 
-/** 交错选题 + 截断：按笔记 round-robin 轮流抽题（batch ≤ 0 = 不限），结果保相对次序 */
-export function pickRoundQuestions(all: QuizQuestion[], batch: number): QuizQuestion[] {
-  const pools = new Map<string, QuizQuestion[]>();
-  for (const q of all) {
-    const key = q.notePath || '';
-    const pool = pools.get(key);
-    if (pool) pool.push(q);
-    else pools.set(key, [q]);
-  }
-  const out: QuizQuestion[] = [];
-  const capped = batch > 0;
-  while (pools.size) {
-    let took = false;
-    for (const [key, pool] of pools) {
-      const q = pool.shift();
-      if (!q) {
-        pools.delete(key);
-        continue;
-      }
-      took = true;
-      out.push(q);
-      if (capped && out.length >= batch) return out;
-    }
-    if (!took) break;
-  }
-  return out;
-}

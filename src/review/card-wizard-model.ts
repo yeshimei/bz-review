@@ -11,6 +11,7 @@ import type { CardMode } from './card-mode';
 import type { ReviewCardInput } from './reader-api';
 import type { QuizQuestion } from './quiz-core/manager';
 import type { CardContentDraft } from './card-ai';
+import { isManualCardKey } from './manual-card';
 import { t as tr, type MsgKey } from '../i18n/strings';
 
 /** 统一弹窗里可选的方式（其余方式老卡照常复习，但不再从这里新造） */
@@ -80,6 +81,12 @@ export interface WizardDraft {
   cloze: { text: string; blanks: string[] } | null;
   /** AI 没生成出来，这张用的是原文 / 规则兜底（卡上要提示「重试这一张」） */
   aiFailed?: boolean;
+  /**
+   * 这张草稿的题面是不是 AI 生成的（2026-12-12）。
+   * 手动制卡（设置里关掉「制卡默认使用 AI」）为 false，确认页按钮显示「AI 生成」；
+   * 走过模型为 true，按钮显示「重新生成」。编辑原卡不带此标记。
+   */
+  generatedByAi?: boolean;
 }
 
 /** 制卡来源的纯数据形状（CardWizardSource 与之结构一致） */
@@ -116,6 +123,8 @@ export function wizardDraftOf(
   if (src.backlink) d.backlink = src.backlink;
   if (src.sourceNote) d.sourceNote = src.sourceNote;
   if (mode === 'plain') return d;
+  /* 这个工厂只在「模型已经回来」时用（重新生成 / 换方式），所以题面算 AI 出的 */
+  d.generatedByAi = true;
 
   if (mode === 'flashcard') {
     d.front = String(content.qa?.q ?? '').trim() || clipTitle(plainHeadOf(src.text), 60);
@@ -247,6 +256,44 @@ export function clipTitle(text: string, max = 40): string {
   const chars = Array.from(flat);
   if (chars.length <= max) return flat;
   return chars.slice(0, max).join('') + '…';
+}
+
+/** 批量制卡按来源笔记分组（2026-12-12 清单第 9 行）：同一篇笔记的草稿收进一组 */
+export interface WizardDraftGroup {
+  key: string;
+  title: string;
+  drafts: WizardDraft[];
+}
+
+function groupKeyOf(d: WizardDraft): string {
+  return d.sourceNote?.path || d.bookTitle || d.key;
+}
+
+function groupTitleOf(d: WizardDraft, key: string): string {
+  const path = d.sourceNote?.path;
+  if (path) return path.split('/').pop()?.replace(/\.md$/i, '') || key;
+  /* 手动卡的 bookTitle 是占位名，分组标题留空由界面隐掉，不显示「手动创建」 */
+  if (isManualCardKey(d.key)) return '';
+  return d.bookTitle || key;
+}
+
+export function groupDraftsByNote(drafts: readonly WizardDraft[]): WizardDraftGroup[] {
+  const order: string[] = [];
+  const map = new Map<string, WizardDraft[]>();
+  for (const d of drafts) {
+    const key = groupKeyOf(d);
+    let pool = map.get(key);
+    if (!pool) {
+      pool = [];
+      map.set(key, pool);
+      order.push(key);
+    }
+    pool.push(d);
+  }
+  return order.map((key) => {
+    const pool = map.get(key) ?? [];
+    return { key, title: pool.length ? groupTitleOf(pool[0], key) : key, drafts: pool };
+  });
 }
 
 /** 草稿 → Review 的入库载荷（确认之后才调它） */

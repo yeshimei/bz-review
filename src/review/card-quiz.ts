@@ -8,8 +8,8 @@
  *   · **一次生成、之后固定**。题库进了卡就存下来，每轮复习只从里面抽
  *     三分之一——每次都重新出题，等于每次都在做新卷子，复习就没有「温故」
  *     可言了。
- *   · **脏题不进会话**。四个选项、正确项索引 0~3，缺一条就丢；宁可少一道，
- *     也不能让用户点了个「没有正确答案」的选项。
+ *   · **脏题不进会话**。2–4 个选项、正确项索引都在选项范围内，缺一条就丢；
+ *     宁可少一道，也不能让用户点了个「没有正确答案」的选项。
  * ============================================================ */
 import type { AIService } from '../core/ai';
 import type { ReviewCard } from './data';
@@ -46,6 +46,9 @@ function multiChoiceOn(): boolean {
 const CHARS_PER_QUESTION = 40;
 export const QUIZ_MIN = 3;
 export const QUIZ_MAX = 15;
+/** 每题选项数：手动制卡可在 2–4 之间灵活增减（AI 生成仍按四选一） */
+export const QUIZ_OPTIONS_MIN = 2;
+export const QUIZ_OPTIONS_MAX = 4;
 /** 每轮抽多少：分母。3 = 抽三分之一 */
 export const QUIZ_RATIO = 3;
 
@@ -82,12 +85,13 @@ export function buildCardQuizPrompt(card: ReviewCard, count: number, extra?: str
   const ask = String(extra ?? '').trim();
   const n = Math.min(QUIZ_MAX, Math.max(QUIZ_MIN, Math.round(Number(count) || QUIZ_MIN)));
   /* 2026-12-04：做题卡之前写死单选，设置里的「允许多选题」对这条件根本不生效。
-     现在按设置放开：打开时允许 2~3 个正确项，并明确要求优先出多选题。 */
+     2026-12-12 口径：允许多选时单选题固定占一半、其余多选；关掉多选则全部单选。
+     题型比例不是设置项，没有「全部单选」可选。 */
   const multi = multiChoiceOn();
   if (locale() !== 'zh') {
     const enWhere = chapter ? `"${book}" ${chapter}` : `"${book}"`;
     const answerRule = multi
-      ? 'one or more correct answers (try to include multiple-choice questions with 2-3 correct options when the content allows)'
+      ? 'single choice makes up exactly half, the rest multiple choice; single-choice questions are at least half (single choice: exactly one correct index, multiple choice: 2-3)'
       : 'exactly one correct answer';
     return [
       `Below is a reading highlight from ${enWhere}. Create ${n} multiple-choice questions (four options each).`,
@@ -112,7 +116,7 @@ export function buildCardQuizPrompt(card: ReviewCard, count: number, extra?: str
   }
   const where = chapter ? `《${book}》${chapter}` : `《${book}》`;
   const answerRule = multi
-    ? '正确答案可以是一个或多个；内容适合时优先出多选题（正确选项 2~3 个）'
+    ? '单选题固定占一半，其余为多选题（单选题不少于一半；单选只给 1 个正确项，多选给 2~3 个）'
     : '有且只有一个正确答案';
   return [
     `下面是一条读书划线（${where}），请据此出 ${n} 道四选一的选择题。`,
@@ -136,16 +140,17 @@ export function buildCardQuizPrompt(card: ReviewCard, count: number, extra?: str
     .join('\n');
 }
 
-/** 一道题合不合格：题干非空、四个选项都非空、正确项索引都在 0~3 */
+/** 一道题合不合格：题干非空、2–4 个选项都非空、正确项索引都在选项范围内 */
 function validQuestion(raw: unknown): QuizQuestion | null {
   if (typeof raw !== 'object' || raw === null) return null;
   const r = raw as Record<string, unknown>;
   const question = asText(r.question).trim();
   if (!question) return null;
   const options = isUnknownArray(r.options) ? r.options.map((o: unknown) => asText(o).trim()) : [];
-  if (options.length !== 4 || options.some((o: string) => !o)) return null;
+  if (options.length < QUIZ_OPTIONS_MIN || options.length > QUIZ_OPTIONS_MAX || options.some((o: string) => !o)) return null;
   const indices = isUnknownArray(r.correctIndices)
-    ? r.correctIndices.filter((i: unknown): i is number => typeof i === 'number' && Number.isInteger(i) && i >= 0 && i <= 3)
+    ? r.correctIndices.filter((i: unknown): i is number =>
+        typeof i === 'number' && Number.isInteger(i) && i >= 0 && i < options.length)
     : [];
   const uniq = Array.from(new Set(indices));
   if (!uniq.length) return null;
@@ -283,9 +288,19 @@ export async function generateOneQuizQuestion(
 }
 
 /**
+ * 复习题量口径 → 抽题比例（2026-12-12 用户反馈：划线卡也要认「复习时显示的题目」）。
+ *
+ * 全部 = 比例 1（整库全出），一半 = 比例 2（洗牌后取一半）。旧「每轮抽题比例」
+ * 设置退役，字段留着兼容老数据，不再决定题量。
+ */
+export function cardQuizRatioForScope(scope: 'half' | 'all'): number {
+  return scope === 'half' ? 2 : 1;
+}
+
+/**
  * 这一轮抽哪几道。
  *
- * 固定抽三分之一（至少一道）：题库 15 道就抽 5 道，3 道就抽 1 道。洗牌用
+ * 按比例取（至少一道）：比例 1 = 整库全出，2 = 一半，3 = 三分之一。洗牌用
  * 调用方给的随机源，测试里好钉住。
  */
 export function pickCardQuestions(

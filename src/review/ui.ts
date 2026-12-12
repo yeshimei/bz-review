@@ -46,6 +46,7 @@ import { isWholeNoteCard } from './note-source';
 import { DEFAULT_W } from './fsrs';
 import type { ReviewItem } from './data';
 import { ReviewDataManager } from './data';
+import { cardTitleOf } from './card-title';
 import {
   queueViewHtml, queueCardsHtml, reviewBarHtml, trashPageHtml,
   booksViewHtml, bookGroupsHtml, sortBookSummaries, managerViewHtml, panelHeadHtml, panelHeadBtnsHtml, panelActIsOn,
@@ -87,7 +88,7 @@ import { SprintSession } from './sprint';
 import type { SprintMode } from './sprint';
 import { CardSession } from './card-session';
 import { generateFlashcard } from './flashcard';
-import { cardModeOf, cardQuizRatioOf, modeOfCard, safeMakeAI } from './card-ai';
+import { cardModeOf, cardQuizRatioForScope, modeOfCard, safeMakeAI } from './card-ai';
 import { generateReverseDraft } from './reverse-ai';
 import { cardSourceKind, readCardSource, type CardSourceResult } from './source-update';
 import { clozeToRanges } from './cloze-edit';
@@ -186,23 +187,40 @@ function bindItemMenuTrigger(el: HTMLElement, onOpen: (x: number, y: number) => 
   }, true);
 }
 
-/** 单行文本输入：批量加标签等轻量动作用，交互与 promptDate 同壳 */
-function promptText(app: App, message: string, initial: string): Promise<string | null> {
+interface PromptTextResult {
+  action: 'ok' | 'clear';
+  value: string;
+}
+
+/** 单行文本输入：批量加标签等轻量动作用，交互与 promptDate 同壳。
+ *  allowClear 时多一个「清空」动作；取消返回 null，确认 / 清空都走结果对象。 */
+function promptText(
+  app: App,
+  message: string,
+  initial: string,
+  opts?: { allowClear?: boolean },
+): Promise<PromptTextResult | null> {
   void app;
   const body = createDiv();
   body.createDiv().setText(message);
   const input = body.createEl('input');
   input.type = 'text';
   input.value = initial;
+  const actions: Array<{ label: string; value: string; cta?: boolean }> = [
+    { label: t('common.cancel'), value: 'cancel' },
+  ];
+  if (opts?.allowClear) actions.push({ label: t('mgr.titleClear'), value: 'clear' });
+  actions.push({ label: t('common.confirm'), value: 'ok', cta: true });
   return openFlowDialog({
     title: t('common.confirm'),
     message: '',
     body,
-    actions: [
-      { label: t('common.cancel'), value: 'cancel' },
-      { label: t('common.confirm'), value: 'ok', cta: true },
-    ],
-  }).then((v) => (v === 'ok' ? input.value : null));
+    actions,
+  }).then((v) =>
+    v === 'ok' ? { action: 'ok' as const, value: input.value }
+      : v === 'clear' ? { action: 'clear' as const, value: '' }
+      : null,
+  );
 }
 
 // issue 253：到期标签/可做题判定等纯口径随 markup 一并迁 render.ts（dueLabelOf/isPlayable/stageTagHtml/stageNum）
@@ -1370,7 +1388,7 @@ export class UIManager {
         } else if (kind === 'tag') {
           const raw = await promptText(this.app, t('mgr.batchTagPrompt'), '');
           if (!raw) return;
-          const tags = parseTagsInput(raw);
+          const tags = parseTagsInput(raw.value);
           if (!tags.length) return;
           for (const path of paths) {
             await this.dataManager.updateItem(path, (d) => {
@@ -1477,11 +1495,20 @@ export class UIManager {
     /* 按来源更新：笔记选段、书内划线、媒体、遮挡都能回来源；手动卡没有来源 */
     const canSourceUpdate = cardSourceKind(it.card) !== 'none';
     const canReverse = !!it.card && mode === 'flashcard' && !!it.card.qa?.q && !it.card.reverseOf && !String(it.card.key ?? '').endsWith('#rev');
+    /* 标题菜单：无显式标题显示「生成标题」，已有标题显示「更换标题」；笔记条目不可用 */
+    const hasTitle = !!String(it.card?.displayTitle ?? '').trim();
     const actions: ManagerMenuAction[] = [
       { act: 'edit', label: t('mgr.editAction'), icon: 'pencil', disabled: !it.card, reason: t('mgr.reasonNoteEdit') },
       { act: 'source', label: t('mgr.updateSource'), icon: 'refresh-cw', disabled: !canSourceUpdate, reason: t('mgr.reasonSourceUpdate') },
       { act: 'template', label: t('mgr.template'), icon: 'layout-template', disabled: !canTemplate, reason: !it.card ? t('mgr.reasonNoteEdit') : t('mgr.reasonTemplate') },
       { act: 'reverse', label: t('mgr.reverse'), icon: 'repeat-2', disabled: !canReverse, reason: t('mgr.reasonReverse') },
+      {
+        act: 'title',
+        label: hasTitle ? t('mgr.titleReplace') : t('mgr.titleGenerate'),
+        icon: 'type',
+        disabled: !it.card,
+        reason: t('mgr.reasonNoteEdit'),
+      },
       { act: 'deck', label: t('mgr.deck'), icon: 'tags', sepBefore: true },
     ];
     /* 挂起/恢复是互斥状态操作：只摆当前能执行的那一个，别让菜单里同时出现一颗亮、一颗灰。 */
@@ -1515,6 +1542,9 @@ export class UIManager {
             break;
           case 'reverse':
             void this.createManagerReverse(it);
+            break;
+          case 'title':
+            void this.openManagerTitle(it);
             break;
           case 'deck':
             this.openManagerDeck(it, items);
@@ -1727,6 +1757,46 @@ export class UIManager {
         })();
       },
     });
+  }
+
+  /**
+   * 生成 / 更换卡片列表标题（2026-12-12）。
+   *
+   * 无标题时按卡面内容本地派生一句短标题（纯规则、不依赖 AI），写回后固定；
+   * 已有标题时弹窗手改，清空确认则回到按内容派生。手改过的标题不会被后续
+   * 自动生成或重载覆盖。
+   */
+  private async openManagerTitle(it: ReviewItem): Promise<void> {
+    const card = it.card;
+    if (!card || !this.dataManager) return;
+    const dm = this.dataManager;
+    const current = String(card.displayTitle ?? '').trim();
+    if (!current) {
+      const generated = cardTitleOf(card);
+      try {
+        const ok = await dm.updateCardTitle(card.key, generated);
+        notice(ok ? t('mgr.titleGenerated') : t('mgr.titleFailed'), ok ? 'success' : 'warning');
+        if (ok) await this.refreshPanel();
+      } catch (e) {
+        notifySaveError(e, t('ui.updateState'));
+      }
+      return;
+    }
+    const next = await promptText(this.app, t('mgr.titleEditPrompt'), current, { allowClear: true });
+    if (!next) return;
+    try {
+      if (next.action === 'clear') {
+        const ok = await dm.updateCardTitle(card.key, null);
+        notice(ok ? t('mgr.titleCleared') : t('mgr.titleFailed'), ok ? 'success' : 'warning');
+        if (ok) await this.refreshPanel();
+        return;
+      }
+      const ok = await dm.updateCardTitle(card.key, next.value.trim() || null);
+      notice(ok ? t('mgr.titleSaved') : t('mgr.titleFailed'), ok ? 'success' : 'warning');
+      if (ok) await this.refreshPanel();
+    } catch (e) {
+      notifySaveError(e, t('ui.updateState'));
+    }
   }
 
   private async createManagerReverse(it: ReviewItem): Promise<void> {
@@ -2615,7 +2685,9 @@ export class UIManager {
       host: container,
       queue,
       mode,
-      ratio: cardQuizRatioOf(),
+      /* 划线卡做题的题量跟「复习时显示的题目」走：全部 = 整库全出，一半 = 取一半；
+         旧的「每轮抽题比例」只兼容老数据，不再参与（2026-12-12 用户反馈）。 */
+      ratio: cardQuizRatioForScope(getSettings().quizReviewScope === 'half' ? 'half' : 'all'),
       onRate: async (item, rating) => {
         await reviewApp.markReview(item.filePath, rating, { autoPending: true });
       },

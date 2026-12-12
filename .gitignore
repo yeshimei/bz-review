@@ -8,5 +8,7 @@ scripts/keys/
 *.log
 .build/
 prototypes/
+# 定价对比图与过程截图（保密协议：不进公开仓；磁盘保留）
+assets/plan-compare/
 *.zip
 deploy*.txt

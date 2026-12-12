@@ -12,6 +12,7 @@ import { t } from '../i18n';
 import { cardModeLabel, cardModeMetaList } from './card-mode-meta';
 import { isBuried } from './card-manager';
 import { deckOf, tagsOf } from './deck';
+import { displayBookTitle } from './manual-card';
 import {
   buildDeckTagModel,
   deckTagDirty,
@@ -84,14 +85,14 @@ function dueInfo(it: ReviewItem): { text: string; date: string; tone: 'danger' |
 }
 
 function itemWhere(it: ReviewItem): string {
-  const book = String(it.card?.bookTitle ?? '').trim() || deckOf(it);
+  const book = displayBookTitle(it.card) || deckOf(it);
   const chapter = String(it.card?.chapterTitle ?? '').trim();
   return [book, chapter].filter(Boolean).join(' · ');
 }
 
 /** 弹窗副标题用书名号包住书名，和阅读器的上下文口径一致；笔记仍用路径归组。 */
 function contextOf(it: ReviewItem): string {
-  const book = String(it.card?.bookTitle ?? '').trim();
+  const book = displayBookTitle(it.card);
   if (!book) return itemWhere(it);
   const chapter = String(it.card?.chapterTitle ?? '').trim();
   return `《${book}》${chapter ? ` ${chapter}` : ''}`;

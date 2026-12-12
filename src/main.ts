@@ -658,6 +658,9 @@ export default class ReviewPlugin extends Plugin {
   async loadSettings(): Promise<void> {
     const loaded: unknown = await this.loadData();
     this.settings = Object.assign({}, DEFAULT_SETTINGS, loaded && typeof loaded === 'object' ? loaded : {});
+    /* 2026-12-12：旧「单选占比」配置已收口为固定题型比例，落盘里的残留键一并清掉，
+       不留两套口径（新设置 quizReviewScope 只管复习取题数量）。 */
+    delete (this.settings as unknown as Record<string, unknown>).quizSingleShare;
     /* 自动加入 2026-12-04 重做：旧「目录数组 + 全局排除数组」在这里一次性迁成
        目录对象（稳定 id）+ 例外记录（挂目录）。迁移结果写回，之后运行期只认新结构；
        旧字段同步镜像一版，降级回旧版本时不丢目录与例外。 */
