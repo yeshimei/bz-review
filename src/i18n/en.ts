@@ -1801,6 +1801,7 @@ export const EN: Record<MsgKey, string> = {
   'tag.new': 'New',
   'tag.suspended': 'Suspended',
   'tag.kind.highlight': 'Highlight',
+  'tag.kind.manual': 'Manual',
   'tag.kind.note': 'Note',
   'tag.early': 'Early',
   'tag.redo': 'Redo',

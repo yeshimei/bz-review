@@ -421,10 +421,11 @@ async function applyCardEditDraft(
   const patch: Partial<ReviewCard> = { text, comment, manual: true, mode: draft.mode };
   if (draft.mode === 'flashcard') {
     const q = String(draft.qa?.q ?? '').trim();
-    if (!q) return false;
-    patch.qa = { q, a: text, at: Date.now() };
+    /* 2026-12-13：抽认卡问句可选——清空就删掉 qa 与显式标题，
+       列表按 cardTitleOf 退回正文首句，不再拦下保存。 */
+    patch.qa = q ? { q, a: text, at: Date.now() } : undefined;
     patch.cloze = undefined;
-    patch.displayTitle = q;
+    patch.displayTitle = q || undefined;
   } else if (draft.mode === 'cloze') {
     if (!draft.cloze?.blanks?.length) return false;
     patch.cloze = { ...draft.cloze, manual: true };

@@ -45,6 +45,20 @@ describe('cardTitleOf：按方式取短标题', () => {
     expect(cardTitleOf(card())).toBe('围城 · 第一章');
   });
 
+  it('抽认卡没写问句时用正文首句，不显示占位书名「手动创建」', () => {
+    const got = cardTitleOf(
+      card({
+        key: 'manual:abcd1234',
+        bookTitle: '手动创建',
+        chapterTitle: '',
+        mode: 'flashcard',
+        text: '光速约每秒 30 万公里，绕地球一圈约 7.5 圈。',
+      })
+    );
+    expect(got).toBe('光速约每秒 30 万公里，绕地球一圈约 7.5 圈');
+    expect(got).not.toContain('手动创建');
+  });
+
   it('缺书名时回落全文截断', () => {
     expect(cardTitleOf(card({ bookTitle: '', chapterTitle: '' }))).toBe('婚姻是一座城');
   });

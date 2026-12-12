@@ -16,6 +16,7 @@ import { applyFilter, deckOf, tagsOf, type ItemFilter } from './deck';
 import { isBuried, isHiddenFromQueue } from './card-manager';
 import { cardModeLabel } from './card-mode-meta';
 import { isWholeNoteCard } from './note-source';
+import { createKindOfCard } from './manual-card';
 import type { BookSummary } from './book-summary';
 import { DEFAULT_W, currentR as fsrsCurrentR } from './fsrs';
 import { partitionQueue, etaTextOf, isEarlyDue, isDueToday } from './queue';
@@ -340,9 +341,10 @@ export function cardHtml(item: ReviewItem, ctx: QueueViewCtx = {}): string {
   ].join(' ').trim();
   const tags = [
     /* 类型标签。两类条目在队列里长得一模一样，用户分不清「被讨厌的勇气」是那篇
-       笔记、而「被讨厌的勇气 · 第一夜」是书里的一条划线——点进去才发现不一样。 */
+       笔记、而「被讨厌的勇气 · 第一夜」是书里的一条划线——点进去才发现不一样。
+       创建面板手搓的卡（manual:/media:/occl:）没有原文出处，不能跟着写「划线」。 */
     item.kind === 'card'
-      ? `<span class="bzrv-q-tag is-kind-card">${t('tag.kind.highlight')}</span>`
+      ? `<span class="bzrv-q-tag is-kind-card">${createKindOfCard(item.card) ? t('tag.kind.manual') : t('tag.kind.highlight')}</span>`
       : `<span class="bzrv-q-tag is-kind-note">${t('tag.kind.note')}</span>`,
     item.isMissing
       ? `<span class="bzrv-q-tag is-missing">${t('due.missing')}</span>`
@@ -1220,7 +1222,7 @@ export function trashPageHtml(entries: readonly TrashEntry[], ctx: { now?: numbe
           return `<article class="bzrv-trash-card" data-trash-key="${esc(e.key)}">
         <div class="bzrv-trash-card-top">
           <span class="bzrv-trash-card-title">${esc(e.title)}</span>
-          <span class="bzrv-trash-tag">${e.kind === 'card' ? t('tag.kind.highlight') : t('tag.kind.note')}</span>
+          <span class="bzrv-trash-tag">${e.kind === 'card' ? t(createKindOfCard(e.item.card) ? 'tag.kind.manual' : 'tag.kind.highlight') : t('tag.kind.note')}</span>
         </div>
         ${quote ? `<p class="bzrv-trash-card-quote">「${esc(quote)}」</p>` : ''}
         <div class="bzrv-trash-card-foot">

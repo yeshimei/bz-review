@@ -47,6 +47,7 @@ import { DEFAULT_W } from './fsrs';
 import type { ReviewItem } from './data';
 import { ReviewDataManager } from './data';
 import { cardTitleOf } from './card-title';
+import { isManualCardKey } from './manual-card';
 import {
   queueViewHtml, queueCardsHtml, reviewBarHtml, trashPageHtml,
   booksViewHtml, bookGroupsHtml, sortBookSummaries, managerViewHtml, managerOrderedCards, managerGroupedSegments, managerCardsHtml, managerRowsHtml, panelHeadHtml, panelHeadBtnsHtml, panelActIsOn,
@@ -2790,6 +2791,9 @@ export class UIManager {
         if (modeOfCard(item.card) !== 'flashcard') return null;
         const card = item.card;
         if (!card) return null;
+        /* 手动建的卡不代写问句（2026-12-13）：问句可选，空着就用正文当标题；
+           这里再调一次模型会把用户留空的标题悄悄换成 AI 的问句。 */
+        if (card.manual || isManualCardKey(card.key)) return null;
         const res = await generateFlashcard(card, () => createAI());
         if (!res) return null;
         try {
@@ -2813,8 +2817,11 @@ export class UIManager {
          否则界面还显示旧的。 */
       ensureContent: async (item) => {
         /* 手改过的卡不自动补：用户刚写的内容不该被后台生成顶掉（批 2）。
-           内容是齐的，直接说「有了」，会话照常往下走。 */
-        if (item.card?.manual) return true;
+           创建面板的抽认卡同理——问句可选，留空时正文就是标题；
+           做题 / 挖空仍照常补内容。 */
+        const card = item.card;
+        if (card?.manual) return true;
+        if (card && modeOfCard(card) === 'flashcard' && isManualCardKey(card.key)) return true;
         /* 只补缺、不重生成：已有内容（尤其是用户手挖的空位）必须原样保留 */
         const { fillCardContent } = await import('./index');
         const ok = await fillCardContent(item.filePath);

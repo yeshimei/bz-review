@@ -70,6 +70,12 @@ export function cardTitleOf(card: ReviewCard): string {
   const mode = card?.mode;
   const q = card.qa?.q ?? '';
   if (q.trim()) return shortTitle(q);
+  /* 抽认卡问句可选（2026-12-13）：没写问句时列表用正文首句，不能落回占位书名
+     「手动创建」，也不能显示成空标题。 */
+  if (mode === 'flashcard') {
+    const fromText = textKeywordTitle(card?.text ?? '');
+    if (fromText) return fromText;
+  }
   /* 挖空卡：直接读卡上的挖空句，把 {{n}} 换成 ___ 当标题。
      老卡的 displayTitle 是 2026-12-04 之前写的（空位被整个删掉，列表里只剩
      顿号，体检 P3），内容就在卡上，不必等重新生成——每次加载现算一遍。 */

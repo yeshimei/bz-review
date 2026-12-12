@@ -15,6 +15,11 @@ export interface ModePickerOptions {
   mode: WizardMode;
   /** 预计发给 AI 的字数（为 0 时不显示副行，全文回忆本来就不用 AI） */
   estimatedChars?: number;
+  /**
+   * 这次会不会真的发 AI（关掉「制卡默认使用 AI」且不是点名重新生成时为 false）。
+   * 不发请求就不该挂「预计发送 N 字」——镜头前那句话会和关闭态自相矛盾。
+   */
+  aiEnabled?: boolean;
   onChange?: (mode: WizardMode) => void;
 }
 
@@ -34,7 +39,7 @@ export function buildModePicker(opts: ModePickerOptions): ModePickerView {
     const card = root.createEl('button', { cls: 'bzrv-wiz-mode' });
     card.type = 'button';
     card.createSpan({ cls: 'bzrv-wiz-mode-name', text: meta.label });
-    if (meta.value !== 'plain' && chars > 0) {
+    if (meta.value !== 'plain' && chars > 0 && opts.aiEnabled !== false) {
       card.createSpan({
         cls: 'bzrv-wiz-mode-sub',
         text: t('wiz.estimatedChars', { n: chars.toLocaleString('en-US') }),

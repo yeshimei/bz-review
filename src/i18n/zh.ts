@@ -1814,6 +1814,7 @@ export const ZH = {
   'tag.new': '新卡',
   'tag.suspended': '挂起',
   'tag.kind.highlight': '划线',
+  'tag.kind.manual': '手动',
   'tag.kind.note': '笔记',
   'tag.early': '提前',
   'tag.redo': '待重做',

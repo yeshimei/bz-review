@@ -14,6 +14,7 @@
 import { createAI, type AIService } from '../core/ai';
 import { tryGetSettings } from '../core/settings-provider';
 import type { ReviewCard } from './data';
+import { isManualCardKey } from './manual-card';
 import type { QuizQuestion } from './quiz-core/manager';
 import { generateFlashcard } from './flashcard';
 import { generateCardQuiz } from './card-quiz';
@@ -156,8 +157,14 @@ export async function reusableContentOf(
 export async function applyCardContent(card: ReviewCard, ctx: CardPrepareContext, draft: CardContentDraft): Promise<boolean> {
   if (!card?.key || !draft) return false;
   if (draft.mode === 'flashcard') {
-    if (!draft.qa?.q) return false;
-    await ctx.updateCard(card.key, { qa: draft.qa });
+    /* 2026-12-13：问句可选——用户清空题面也允许保存，列表标题回退正文首句，
+       不再为了「没有 q」整张卡写不进去。 */
+    const q = String(draft.qa?.q ?? '').trim();
+    const patch: Partial<ReviewCard> = {
+      qa: q ? { q, a: String(draft.qa?.a ?? card.text), at: Number(draft.qa?.at) || Date.now() } : undefined,
+    };
+    if (!q) patch.displayTitle = undefined;
+    await ctx.updateCard(card.key, patch);
     return true;
   }
   if (draft.mode === 'cloze') {
@@ -202,6 +209,9 @@ export async function ensureCardContent(
 
   if (ctx.mode === 'flashcard') {
     if (!force && String(card.qa?.q ?? '').trim()) return false;
+    /* 创建面板手搓的抽认卡：问句可选，空着就是用户选择「用正文当标题」，
+       后台不能代写一句把它换掉。做题/挖空的自动补内容不受影响。 */
+    if (!force && isManualCardKey(card.key)) return false;
   } else if (ctx.mode === 'cloze') {
     if (!force && card.cloze?.text && card.cloze.blanks?.length) return false;
   } else if (!force) {

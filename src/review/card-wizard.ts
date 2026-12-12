@@ -507,7 +507,10 @@ class CardWizard {
     }
 
     const chars = this.sources.reduce((n, s) => n + sourceTextChars(s), 0);
-    const picker = buildModePicker({ mode: this.mode, estimatedChars: chars });
+    /* 2026-12-13：关掉「制卡默认使用 AI」后，新建卡一进来就是手写，
+       方式屏不该再挂「预计发送 N 字」；点名的「重新生成」仍会发，照常显示。 */
+    const aiEnabled = this.opts.target ? true : getSettings().aiCardDefault !== false;
+    const picker = buildModePicker({ mode: this.mode, estimatedChars: chars, aiEnabled });
     picker.root.dataset.picker = 'add';
     picker.root.addEventListener('click', () => { this.mode = picker.getMode(); });
     body.appendChild(picker.root);
@@ -1260,7 +1263,8 @@ class CardWizard {
     const d = this.opts.edit?.draft;
     if (!d) return false;
     if (d.mode === 'plain') return true;
-    if (d.mode === 'flashcard') return !!d.front.trim();
+    /* 抽认卡问句可选：空着也算可用，不必为了「卡上有没有问句」再跑一次模型 */
+    if (d.mode === 'flashcard') return true;
     if (d.mode === 'cloze') return !!d.cloze?.blanks?.length;
     return !!d.questions.length;
   }
@@ -1557,8 +1561,8 @@ class CardWizard {
 
   private validate(): string | null {
     for (const d of this.drafts) {
-      /* 2026-12-12：手动制卡时抽认卡正面要自己写，空着不能入库（AI 兜底也不会再填）。 */
-      if (d.mode === 'flashcard' && !d.front.trim()) return t('wiz.frontEmpty');
+      /* 2026-12-13：抽认卡问句改为可选——留空时列表标题退回正文首句，
+         不再要求「必须写一句才能入库」。 */
       if (d.mode !== 'cloze') {
         /* 2026-12-12：手动添加的空题不能带进库——题干、四个选项、正确项缺一不可。 */
         if (d.mode === 'quiz') {
