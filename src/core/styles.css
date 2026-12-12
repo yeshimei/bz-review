@@ -491,6 +491,9 @@ button.news-close-btn {
   flex-direction: column;
   align-items: stretch;
   text-align: left;
+  /* 流程框没有 .bzrv-dialog-body 内容区容器（冻结 DOM 契约）：作为兜底由壳自己滚，
+     关闭钮是绝对定位钉在右上角，不随内容走。 */
+  overflow-y: auto;
 }
 #bzrv-confirm-popup.bzrv-flow-dialog {
   /* 与 .bzrv-mgd-* 富弹窗同一套阅读宽度和留白：标题左对齐、正文左对齐，

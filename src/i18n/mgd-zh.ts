@@ -227,6 +227,13 @@ export const MGD_ZH = {
   'mgd.sch.save': '保存排期',
   'mgd.sch.saved': '已排到 {date}',
   'mgd.sch.monthTitle': '{y}年{m}月',
+  'mgd.sch.wdMon': '一',
+  'mgd.sch.wdTue': '二',
+  'mgd.sch.wdWed': '三',
+  'mgd.sch.wdThu': '四',
+  'mgd.sch.wdFri': '五',
+  'mgd.sch.wdSat': '六',
+  'mgd.sch.wdSun': '日',
 } as const;
 
 export type MgdMsgKey = keyof typeof MGD_ZH;

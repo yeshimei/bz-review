@@ -17,6 +17,8 @@ export const ZH = {
   'common.untitled': '未命名',
   'common.close': '关闭',
   'common.loading': '加载中…',
+  'common.undo': '撤销',
+  'common.retry': '重试',
 
   /* ── 插件入口 ────────────────────────────────────────────── */
   'ribbon.review': '复习',
@@ -68,6 +70,20 @@ export const ZH = {
   'notice.exportBookReport.done': '按书报告已导出：{path}',
   'notice.exportBookReport.empty': '还没有复习数据，先加入条目并完成一次复习。',
   'notice.exportBookReport.action': '导出按书报告',
+
+  /* ── 通知：保存 / 动作兜底 ────────────────────────────────── */
+  'notice.saveFailed': '保存失败（{what}）：{msg}',
+  'notice.saveFailedPlain': '保存失败：{msg}',
+  'notice.actionFailed': '{action}失败：{msg}，请重试',
+
+  /* ── 文件夹选择 ──────────────────────────────────────────── */
+  'folderPick.title': '选择文件夹',
+  'folderPick.rootLabel': '（库根目录）',
+  'folderPick.current': '（当前）',
+  'folderPick.selected': '（已选）',
+  'folderPick.placeholderSingle': '搜索目录…',
+  'folderPick.placeholderMulti': '搜索目录… 可连续选，按 Esc 完成',
+  'folderPick.placeholderMultiPicked': '搜索目录… 已选 {count} 个，按 Esc 完成',
 
   /* ── 授权 ────────────────────────────────────────────────── */
   'notice.license.invalid': '激活码无效或已过期，原来的激活码已保留。',
@@ -500,10 +516,10 @@ export const ZH = {
   'ui.markReview': '标记复习',
   'ui.markReviewTitle': '标记复习：{name}',
   'ui.markReviewDesc': '选择本次复习的难度（快捷键 1-4）',
-  'ui.rateAgain': '忘了（Again）',
-  'ui.rateHard': '困难（Hard）',
-  'ui.rateGood': '一般（Good）',
-  'ui.rateEasy': '简单（Easy）',
+  'ui.rateAgain': '忘了',
+  'ui.rateHard': '困难',
+  'ui.rateGood': '一般',
+  'ui.rateEasy': '简单',
   'ui.regenNeedsAi': '重新生成要用 AI',
   'ui.regenTitle': '重新生成用哪种方式？',
   'ui.regenBody': '选一种方式重新出题面；原卡不会动，直到你点「确认修改」。',
@@ -530,10 +546,10 @@ export const ZH = {
   'wiz.pickHint': 'AI 挑完就在这一页选复习方式，不用再开一个窗口。',
   'wiz.pickingBody': '正在挑要加入的内容…',
   'wiz.modeHint': '选定方式后会先生成一遍题面，确认之后才进复习计划。',
-  'wiz.skippedN': '其中 {n} 条已经在复习计划里，已跳过，不会重复加入。',
+  'wiz.skippedN': '其中 {n} 张已经在复习计划里，已跳过，不会重复加入。',
   'wiz.rememberMode': '以后都用这个方式，不再出现这一屏',
   'wiz.rememberHint': '想改回来，去设置里的「新卡默认方式」改回「每次问我」。',
-  'wiz.allSkipped': '这 {n} 条都已经在复习计划里，不会重复加入。',
+  'wiz.allSkipped': '这 {n} 张都已经在复习计划里，不会重复加入。',
   'wiz.nothingHint': '没有可加入的内容——先划几笔，或换一段试试。',
   'wiz.confirmHint': '题面确认后才进复习计划，之后按它复习。',
   'wiz.updateHint': '确认后才覆盖原卡上的题面；取消一个字节不动。',
@@ -963,6 +979,11 @@ export const ZH = {
   'backup.kindManual': '手动备份',
   'backup.countItems': '{n} 条',
   'backup.countUnknown': '条数未知',
+  'backup.errNoData': '文件里没有复习数据',
+  'backup.errForeignPlugin': '这不是复习计划导出的备份',
+  'backup.errReadFile': '读不到这个文件：{path}',
+  'backup.errNotJson': '这不是一个 JSON 备份文件',
+  'backup.restoredN': '已恢复 {n} 条（恢复前的数据留了一份快照）',
   'backup.hint': '选一份，点「回滚到这里」。回滚前会先把当前数据存成快照，退错还能再退回来。',
   'backup.empty': '还没有备份或快照。点下方「立即备份」存一份。',
   'backup.delete': '删除',
@@ -1138,6 +1159,7 @@ export const ZH = {
   'ai.error.cancelled': '请求已取消',
   'ai.error.timeout': 'AI 请求超时（{n} 秒无响应）',
   'ai.error.noContent': 'API {status}: 响应缺少 content',
+  'ai.error.unparsable': 'API {status}: 服务返回内容无法解析（响应不是有效 JSON）',
   'ai.error.emptyImage': '图片内容为空',
   'ai.error.imageTooLarge': '图片过大（{size} MiB），上限 {max} MiB',
   'ai.error.requestFailed': 'AI 请求失败: {error}（fallback: {fallback}）',
@@ -1169,6 +1191,12 @@ export const ZH = {
   'ai.error.listUnsupported': '{label} 不支持模型列表接口（404）',
   'ai.error.noEndpoint': '未配置 API 地址：插件设置 → AI 配置 → LLM → 自定义 API 地址',
   'ai.dims': '{n} 维',
+
+  /* ── 朗读（本地 TTS 服务）───────────────────────────────── */
+  'tts.errNoUrl': '还没配置朗读服务地址，先在设置里填本地 TTS 服务。',
+  'tts.errTimeout': '朗读服务 {sec} 秒没响应，请检查本地服务后重试。',
+  'tts.errStatus': '朗读服务返回 {status}（{kind}），请检查设置里的服务地址与音色。',
+  'tts.errEmpty': '朗读服务没有返回音频，换个音色或重试。',
 
   /* ── 数据层：迁移 / 授权 / 激活码 ───────────────────────── */
   'mig.noBzData': '没找到 bz 的复习数据（CONFIG/STORAGE/review.json），不用导入。',
@@ -2078,7 +2106,7 @@ export const ZH = {
   'mode.flashcard.hint': '先给一句不能照抄原文的问句，想不起来再看原文',
   'mode.quiz': 'AI 做题',
   'mode.quiz.hint': '按内容生成四选一，每轮只抽其中一部分',
-  'mode.cloze': '挖空卡（Cloze）',
+  'mode.cloze': '挖空卡',
   'mode.cloze.hint': '把关键短语挖掉，自己填回去（社区正名 Cloze，读作「克洛兹」）',
   'mode.clozeShort': '挖空卡',
   'mode.media': '媒体卡',

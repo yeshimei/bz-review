@@ -295,16 +295,6 @@
   color: var(--chg-accent);
 }
 
-/* 眉标前一小段短线：眼睛先落这儿，再往下读版本号 */
-.bzs-chgn-eyebrow::before {
-  content: "";
-  width: 15px;
-  height: 1px;
-  flex: none;
-  background: currentColor;
-  opacity: 0.55;
-}
-
 .bzs-chgn-ver {
   margin: 0;
   font-family: var(--chg-mono);

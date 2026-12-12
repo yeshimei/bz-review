@@ -886,14 +886,19 @@ export class ReviewDataManager {
    * 恢复是用户明确要回到某一份，用 newer-wins 合并就恢复不回去了。
    */
   async replaceAll(items: readonly ReviewItem[]): Promise<void> {
-    const now = new Date();
-    const raw = await diskReadText(this.app, getReviewFilePath());
-    if (raw) {
-      const { writeSnapshotNow } = await import('./snapshot-store');
-      await writeSnapshotNow(this.app, raw, now);
-    }
-    await jsonFileStore<unknown>(getReviewFilePath()).write(serializeReviewItems(items));
-    await jsonFileStore<unknown>(getReviewMetaPath()).write(reviewMeta(now));
+    const path = getReviewFilePath();
+    /* 整份写回与日常评级写入同走 per-path 串行队列：恢复备份期间若有保存正在进行，
+       两边按序落盘，不再互相覆盖丢记录。队列不可重入：任务体内不调同路径原语。 */
+    await enqueueFileTask(path, async () => {
+      const now = new Date();
+      const raw = await diskReadText(this.app, path);
+      if (raw) {
+        const { writeSnapshotNow } = await import('./snapshot-store');
+        await writeSnapshotNow(this.app, raw, now);
+      }
+      await jsonFileStore<unknown>(path).write(serializeReviewItems(items));
+      await jsonFileStore<unknown>(getReviewMetaPath()).write(reviewMeta(now));
+    });
   }
 
   /**
@@ -964,14 +969,21 @@ export class ReviewDataManager {
     return this.mutate((items) => {
       const hits = items.filter((i) => itemBelongsTo(i, oldPath));
       if (!hits.length) return false;
+      /* 先建一次路径集合查重：原来每条目都对全量做 some，大库改名是 O(N²) */
+      const byPath = new Set(items.map((i) => i.filePath));
       let moved = 0;
       for (const item of hits) {
         const nextKey = renameItemKey(item.filePath, oldPath, newPath);
         if (!nextKey) continue;
-        if (items.some((i) => i !== item && i.filePath === nextKey)) continue;
+        byPath.delete(item.filePath);
+        if (byPath.has(nextKey)) {
+          byPath.add(item.filePath);
+          continue;
+        }
         /* 旧版整篇条目把文件名当标题；新流程的卡标题是生成的，不跟着改 */
         if (item.filePath === oldPath) item.name = newName;
         item.filePath = nextKey;
+        byPath.add(nextKey);
         moved++;
       }
       return moved > 0;
@@ -990,6 +1002,8 @@ export class ReviewDataManager {
     if (!from || from === to) return 0;
     let moved = 0;
     await this.mutate((items) => {
+      /* 先建一次路径集合查重：原来每条目都对全量做 some，整库移目录是 O(N²) */
+      const byPath = new Set(items.map((i) => i.filePath));
       for (const item of items) {
         const notePath = notePathOfItem(item);
         if (!notePath || !isUnderFolder(from, notePath)) continue;
@@ -998,8 +1012,13 @@ export class ReviewDataManager {
           item.filePath === notePath
             ? nextNote
             : `note:${nextNote}${item.filePath.slice(notePath.length + 'note:'.length)}`;
-        if (items.some((i) => i !== item && i.filePath === next)) continue;
+        byPath.delete(item.filePath);
+        if (byPath.has(next)) {
+          byPath.add(item.filePath);
+          continue;
+        }
         item.filePath = next;
+        byPath.add(next);
         moved++;
       }
     });

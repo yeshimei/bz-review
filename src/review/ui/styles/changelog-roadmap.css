@@ -43,8 +43,8 @@
 .bzs-chgn-toolbtn.on{background:var(--chg-accent-soft);border-color:color-mix(in srgb,var(--chg-accent) 45%,transparent);color:var(--chg-accent)}
 .bzs-chgn-toolbtn svg{width:15px;height:15px}
 .bzs-chgn-rm-roadmap svg{color:var(--bzrv-accent)}
-.bzs-chgn-rm-feature svg{color:#2f9e6e}
-.bzs-chgn-rm-bug svg{color:#d64545}
+.bzs-chgn-rm-feature svg{color:var(--bzrv-success)}
+.bzs-chgn-rm-bug svg{color:var(--bzrv-danger)}
 .bzs-chgn-tooln{font-family:var(--chg-mono);font-size:9px;font-weight:700;line-height:1;padding:1px 5px;border-radius:999px;background:color-mix(in srgb,var(--chg-ink-3) 14%,transparent);color:var(--chg-ink-3)}
 .bzs-chgn-toolbtn.on .bzs-chgn-tooln{background:var(--chg-panel);color:var(--chg-accent)}
 
@@ -126,11 +126,11 @@
 .bzs-chgn-fbhd{display:flex;align-items:center;gap:7px;min-width:0}
 .bzs-chgn-fbdot{width:8px;height:8px;border-radius:50%;flex:none}
 .bzs-chgn-fbdot.todo{background:var(--chg-panel);box-shadow:inset 0 0 0 1.5px var(--chg-ink-3)}
-.bzs-chgn-fbdot.done{background:var(--green,#1a7f37);box-shadow:0 0 0 3px color-mix(in srgb,var(--green,#1a7f37) 14%,transparent)}
+.bzs-chgn-fbdot.done{background:var(--bzrv-success);box-shadow:0 0 0 3px color-mix(in srgb,var(--bzrv-success) 14%,transparent)}
 /* 否决：红点 —— 作者看过但不做，和「已完成」的绿点必须一眼分开 */
-.bzs-chgn-fbdot.rejected{background:#d64545;box-shadow:0 0 0 3px rgba(214,69,69,.14)}
-.bzs-chgn-fbdot.accepted{background:#1477a8;box-shadow:0 0 0 3px rgba(20,119,168,.14)}
-.bzs-chgn-fbdot.doing{background:#d98a1f;box-shadow:0 0 0 3px rgba(217,138,31,.16)}
+.bzs-chgn-fbdot.rejected{background:var(--bzrv-danger);box-shadow:0 0 0 3px color-mix(in srgb,var(--bzrv-danger) 14%,transparent)}
+.bzs-chgn-fbdot.accepted{background:var(--bzrv-info);box-shadow:0 0 0 3px color-mix(in srgb,var(--bzrv-info) 14%,transparent)}
+.bzs-chgn-fbdot.doing{background:var(--bzrv-warning);box-shadow:0 0 0 3px color-mix(in srgb,var(--bzrv-warning) 16%,transparent)}
 .bzs-chgn-fbdot.invalid{background:var(--chg-ink-3);opacity:.65}
 .bzs-chgn-fbtitle{flex:1;min-width:0;font-size:12.5px;font-weight:600;line-height:1.45}
 /* 归属徽标：bz 带功能域，bz reader 只有插件名；跟在状态点后面 */
@@ -145,7 +145,7 @@
   display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;
   font-size:11px;line-height:1.55;color:var(--chg-ink-2);margin-top:3px;
 }
-.bzs-chgn-fbrelease{padding:1px 6px;border-radius:4px;font-weight:600;color:var(--green,#1a7f37);background:color-mix(in srgb,var(--green,#1a7f37) 12%,transparent)}
+.bzs-chgn-fbrelease{padding:1px 6px;border-radius:4px;font-weight:600;color:var(--bzrv-success);background:color-mix(in srgb,var(--bzrv-success) 12%,transparent)}
 .bzs-chgn-fbmeta{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:auto;padding-top:7px;font-size:9.5px;color:var(--chg-ink-3)}
 .bzs-chgn-fbsrc{display:inline-flex;align-items:center;gap:3px;padding:1px 6px;border-radius:4px;font-weight:600;text-decoration:none;color:var(--chg-ink-2);background:color-mix(in srgb,var(--chg-ink-3) 12%,transparent)}
 .bzs-chgn-fbsrc.github-issue{background:var(--chg-accent-soft);color:var(--chg-accent)}
@@ -155,10 +155,10 @@
 .bzs-chgn-fbsrc.qq-friend{background:rgba(30,160,220,.13);color:#1477a8}
 .bzs-chgn-fbstate{margin-left:auto;padding:1px 6px;border-radius:4px;font-weight:600}
 .bzs-chgn-fbstate.todo{background:color-mix(in srgb,var(--chg-ink-3) 12%,transparent);color:var(--chg-ink-2)}
-.bzs-chgn-fbstate.done{background:color-mix(in srgb,var(--green,#1a7f37) 14%,transparent);color:var(--green,#1a7f37)}
-.bzs-chgn-fbstate.rejected{background:rgba(214,69,69,.14);color:#d64545}
-.bzs-chgn-fbstate.accepted{background:rgba(20,119,168,.14);color:#1477a8}
-.bzs-chgn-fbstate.doing{background:rgba(217,138,31,.16);color:#b16f10}
+.bzs-chgn-fbstate.done{background:color-mix(in srgb,var(--bzrv-success) 14%,transparent);color:var(--bzrv-success)}
+.bzs-chgn-fbstate.rejected{background:color-mix(in srgb,var(--bzrv-danger) 14%,transparent);color:var(--bzrv-danger)}
+.bzs-chgn-fbstate.accepted{background:color-mix(in srgb,var(--bzrv-info) 14%,transparent);color:var(--bzrv-info)}
+.bzs-chgn-fbstate.doing{background:color-mix(in srgb,var(--bzrv-warning) 16%,transparent);color:var(--bzrv-warning)}
 .bzs-chgn-fbstate.invalid{background:color-mix(in srgb,var(--chg-ink-3) 14%,transparent);color:var(--chg-ink-2)}
 /* Git 提交短 id：等宽字 + 强调色，和可点来源徽标同排 */
 .bzs-chgn-fbcommit{font-family:var(--font-monospace);text-decoration:none;color:var(--chg-accent);font-weight:600}
@@ -183,7 +183,7 @@
 .bzs-chgn-rmthemehd b{font-size:12.5px;font-weight:600}
 .bzs-chgn-prog{margin-left:auto;display:flex;align-items:center;gap:5px}
 .bzs-chgn-track{width:34px;height:3px;border-radius:2px;background:var(--chg-line);overflow:hidden;display:block}
-.bzs-chgn-track i{display:block;height:100%;background:var(--green,#1a7f37)}
+.bzs-chgn-track i{display:block;height:100%;background:var(--bzrv-success)}
 .bzs-chgn-prog small{font-family:var(--chg-mono);font-size:9px;color:var(--chg-ink-3)}
 .bzs-chgn-rmitems{padding:4px}
 .bzs-chgn-rmitem{display:flex;flex-direction:column;padding:7px;border-radius:7px;transition:background .14s}
@@ -192,8 +192,8 @@
 .bzs-chgn-rmhd{display:flex;align-items:center;gap:7px;min-width:0}
 .bzs-chgn-dot{width:8px;height:8px;border-radius:50%;flex:none}
 .bzs-chgn-dot.plan{background:var(--chg-panel);box-shadow:inset 0 0 0 1.5px var(--chg-ink-3)}
-.bzs-chgn-dot.doing{background:var(--amber,#b26a00);box-shadow:0 0 0 3px rgba(178,106,0,.13)}
-.bzs-chgn-dot.done{background:var(--green,#1a7f37);box-shadow:0 0 0 3px color-mix(in srgb,var(--green,#1a7f37) 14%,transparent)}
+.bzs-chgn-dot.doing{background:var(--bzrv-warning);box-shadow:0 0 0 3px color-mix(in srgb,var(--bzrv-warning) 13%,transparent)}
+.bzs-chgn-dot.done{background:var(--bzrv-success);box-shadow:0 0 0 3px color-mix(in srgb,var(--bzrv-success) 14%,transparent)}
 .bzs-chgn-rmtitle{flex:1;min-width:0;font-size:12.5px;line-height:1.5}
 /* meta 缩进 15px = 点 8 + 间距 7：落在标题文字下面，不贴卡片左缘 */
 .bzs-chgn-rmmeta{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:4px;padding-left:15px;font-size:9.5px;color:var(--chg-ink-3)}

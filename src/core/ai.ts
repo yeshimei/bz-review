@@ -118,6 +118,18 @@ function asError(e: unknown): Error {
   return e instanceof Error ? e : new Error(errorMessage(e));
 }
 
+/**
+ * 响应体解析兜底：返回内容不是可解析的 JSON 时，抛一条带状态码的可读错误
+ * （「服务返回内容无法解析」），不把原始 JSON 解析异常直接甩给用户。
+ */
+function parseResponseBody(status: number, text: string): ChatApiResponse {
+  try {
+    return JSON.parse(text) as ChatApiResponse;
+  } catch {
+    throw new Error(t('ai.error.unparsable', { status }));
+  }
+}
+
 // ---------------- provider 注册表（策略模式，ticket 170） ----------------
 
 /** 思考档位一项：面板档位 → 请求体片段（body = null 表示不注入任何思考参数 = 跟随模型默认） */
@@ -1024,8 +1036,9 @@ async function streamChat(provider: AIProvider, body: ChatBody, signal?: AbortSi
     }
     // 响应无流（老 WebView / 非 SSE）→ 直接读完整 JSON（json() 期间空闲超时仍生效）
     if (!resp.body || typeof resp.body.getReader !== 'function') {
-      const data = (await resp.json()) as ChatApiResponse;
-      return adapter.textOf(data) || '';
+      // 响应无流（老 WebView / 非 SSE）→ 直接读完整 JSON（json() 期间空闲超时仍生效）
+      // 解析失败统一走 parseResponseBody 的带状态码口径，不另起一套报错
+      return adapter.textOf(parseResponseBody(resp.status, await resp.text())) || '';
     }
     const reader = resp.body.getReader();
     const decoder = new TextDecoder();
@@ -1103,7 +1116,7 @@ async function chatNonStream(provider: AIProvider, body: ChatBody, signal?: Abor
     );
   });
   if (signal?.aborted) throw abortError();
-  const data = JSON.parse(resp.text) as ChatApiResponse;
+  const data = parseResponseBody(resp.status, resp.text);
   // 兼容 OpenAI 与部分第三方网关的错误格式（如 {type, error:{type,message}}）
   const errMsg = (data.error && (data.error.message || data.error.type)) || data.message;
   if (errMsg) throw new Error(`API ${resp.status}: ${errMsg}`);

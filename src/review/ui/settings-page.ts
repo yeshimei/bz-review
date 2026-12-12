@@ -18,6 +18,7 @@ import { tryGetSettings } from '../../core/settings-provider';
 import { currentQqGroupNumber } from './bzr-data';
 import { openExternalUrl, openVideoTutorial, REVIEW_REPO_URL } from './links-bridge';
 import { openHotkeySettings, readHotkeys } from '../../core/hotkeys';
+import { escapeHtml } from '../../core/utils';
 import { openPluginMarket, watchPluginAppear } from '../../core/plugin-market';
 import { READER_PLUGIN_ID, enableReaderPlugin, openReaderShelf, readReaderInstall, type ReaderInstallState } from '../../core/reader-install';
 import { copyReviewGroupId } from './group-bridge';
@@ -85,8 +86,9 @@ function shortcutsGroupHtml(app: App, open: boolean): string {
   const rows = readHotkeys(app, HOTKEYS.map((h) => ({ id: h.id, label: h.label() })))
     .map((r) => {
       const label = r.label;
+      // 按键文本先转义再拼进 HTML（复用 core/utils 的 escapeHtml），避免键名里的符号注入标签
       const keys = r.keys.length
-        ? `<span class="bzs-keylist">${r.keys.map((k) => `<kbd>${k}</kbd>`).join('')}</span>`
+        ? `<span class="bzs-keylist">${r.keys.map((k) => `<kbd>${escapeHtml(k)}</kbd>`).join('')}</span>`
         : `<kbd class="is-empty">${t('shortcuts.unset')}</kbd>`;
       return `<button class="bzs-keyrow" type="button" data-hotkey="${r.id}" data-hotkey-query="${label}"><span>${label}</span>${keys}<span class="bzs-sr-only">${t('shortcuts.hint')}</span></button>`;
     })

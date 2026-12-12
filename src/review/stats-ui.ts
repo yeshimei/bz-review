@@ -23,7 +23,7 @@ import { escManager } from '../core/esc-manager';
 import { escapeHtml, formatRelativeTime, stripTitleMarks } from '../core/utils';
 import { mountIcons } from '../core/ui';
 import type { ReviewDataManager, ReviewItem, FittedParams } from './data';
-import { computeStats, compareReviewLoad, historyOf } from './stats';
+import { computeStats, compareReviewLoad, historyOf, retentionPct } from './stats';
 import { computeRichStats, type DayCount } from './stats-rich';
 import { formatLocalDay } from './format-date';
 import { STATS_TABS, statsTabOf, type StatsTab } from './stats-tabs';
@@ -347,7 +347,7 @@ function buildStatsHTML(app: App, items: ReviewItem[], stats: ReturnType<typeof 
       ${statCardHTML(t('stats.streakDays'), rich.streak)}
       ${statCardHTML(t('stats.todayReview'), rich.today)}
       ${statCardHTML(t('stats.firstPass'), Math.round(rich.passRate * 100) + '%')}
-      ${statCardHTML(t('stats.avgR'), rich.avgR === null ? '-' : Math.round(rich.avgR * 100) + '%')}
+      ${statCardHTML(t('stats.avgR'), rich.avgR === null ? '-' : `${retentionPct(rich.avgR) ?? '-'}%`)}
     </div>`;
 
   // 拟合档位标注（issue 361；人话 + title 悬浮注解保留）：
@@ -494,7 +494,7 @@ function buildStatsHTML(app: App, items: ReviewItem[], stats: ReturnType<typeof 
 
   const memHTML = sectionHTML(t('stats.memoryState'), 'brain',
     statInlineHTML([
-      t('stats.avgRValue', { value: rich.avgR === null ? '-' : `${Math.round(rich.avgR * 100)}%` }),
+      t('stats.avgRValue', { value: rich.avgR === null ? '-' : `${retentionPct(rich.avgR) ?? '-'}%` }),
       t('stats.sMedianValue', { value: rich.sMedian === null ? '-' : `${Math.round(rich.sMedian)}` }),
       t('stats.avgIntervalValue', { value: rich.avgInterval === null ? '-' : rich.avgInterval.toFixed(1) }),
       t('stats.newCardsN', { n: rich.phase.ladder }),
@@ -602,7 +602,7 @@ export async function showTimeline(app: App, dm: ReviewDataManager, item: Review
   const stageText = stageNum(item);
   // A7：R 公式单源 fsrs.currentR（权重=拟合 currentW 回退默认）
   const R = fsrsCurrentR(item, w || DEFAULT_W);
-  const curR = R === null ? null : t('stats.currentR', { pct: Math.round(R * 100) });
+  const curR = R === null ? null : t('stats.currentR', { pct: retentionPct(R) ?? 0 });
   setMarkup(status, `
     <div class="bzrv-review-history-name">${escapeHtml(stripTitleMarks(item.name))}</div>
     <div class="bzrv-review-history-sub">${stageText} · ${t('stats.historyCount', { n: history.length })}${curR || ''}</div>
@@ -628,9 +628,9 @@ export async function showTimeline(app: App, dm: ReviewDataManager, item: Review
        （英文界面读屏与肉眼都不该出现「忘了/困难」）。 */
     const ratingLabel = ratingName(h.rating);
     const tone = ratingToneClass(h.rating);
-    // app.ts 落盘 R 已是 0-100（Math.round(R*100)），直接取整展示；
-    // 老数据若存过 0-1 小数 → <=1 分支兼容放大
-    const rText = h.R !== undefined ? `R=${h.R <= 1 ? Math.round(h.R * 100) : Math.round(h.R)}%` : '';
+    // 百分比换算走 stats.retentionPct 单源：存盘历史值 0–100，老数据 0–1 小数由 <=1 分支兼容放大
+    const rp = retentionPct(h.R);
+    const rText = rp != null ? `R=${rp}%` : '';
     const sText = h.stability !== undefined ? `S=${h.stability}` : '';
     const meta = [rText, sText].filter(Boolean).join(' · ');
     const line = isLast ? '' : '<div class="bzrv-review-history-line"></div>';

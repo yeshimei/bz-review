@@ -135,16 +135,6 @@
   color: var(--sup-accent);
 }
 
-.bzs-sup-kicker::before,
-.bzs-sup-kicker::after {
-  content: "";
-  width: 16px;
-  height: 1px;
-  flex: none;
-  background: currentColor;
-  opacity: 0.45;
-}
-
 .bzs-sup-lead {
   margin: 0 auto;
   max-width: 340px;

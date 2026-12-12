@@ -45,6 +45,22 @@ function errMessage(e: unknown): string {
   return '';
 }
 
+/** 确定性失败状态码：鉴权失效 401/403、付费/额度 402、限流 429——重试不会变好 */
+const DETERMINISTIC_STATUS = new Set(['401', '402', '403', '429']);
+
+/**
+ * 是否为确定性失败（密钥失效 / 被限流 / 配额额度耗尽）。
+ * 这类错误逐篇重试只会把同一错误再烧一遍额度，本批应直接中止；
+ * 网络类瞬时错误（TypeError、超时、断连）不在此列，仍可继续逐篇试。
+ */
+function isDeterministicAiError(e: unknown): boolean {
+  const msg = errMessage(e);
+  const status = /API\s*(\d{3})/.exec(msg)?.[1];
+  if (status && DETERMINISTIC_STATUS.has(status)) return true;
+  /* 部分网关把额度不足写在报文里、不带状态码前缀，按文案兜底识别 */
+  return /insufficient|quota|balance|rate limit|too many requests|额度|余额|限流/i.test(msg);
+}
+
 /** HTML 字符串落到节点：DOMParser 解析后逐节点 importNode 装入，语义同 innerHTML 赋值，
  *  但不直接写 innerHTML/outerHTML（避开 no-unsanitized 与 sdl/no-inner-html）。 */
 function setMarkup(el: HTMLElement, html: string): void {
@@ -165,10 +181,11 @@ export class QuizMasterUI {
     if (!missing.length) return;
 
     // 批量生成（一次 AI 调用）：常驻单框动态更新
+    let h: ReturnType<typeof notify> | null = null;
     if (QuizMasterUI.ai) {
       try {
         // 外层接管进度时不另起一条（见方法头注释）
-        const h = opts?.onProgress
+        h = opts?.onProgress
           ? null
           : notify(t('qs.batchStart', { n: missing.length }), { type: 'progress', dedupeKey: 'quiz-generate' });
         const batchResult = await this.generator.generateBatch(missing, QuizMasterUI.ai, enableMultipleChoice, questionsPerNote, difficulty);
@@ -191,9 +208,21 @@ export class QuizMasterUI {
         }
         return;
       } catch (e: unknown) {
-        console.warn('批量出题失败，降级为逐篇:', errMessage(e));
+        const msg = errMessage(e);
+        console.warn('批量出题失败，降级为逐篇:', msg);
+        // 确定性失败（密钥失效/限流/配额）：逐篇重试只会重复烧额度，本批直接中止并给清楚提示
+        if (isDeterministicAiError(e)) {
+          const failMsg = t('qs.partialFail', { n: missing.length, error: msg ? `（${msg}）` : '' });
+          if (h) {
+            h.setType('warning');
+            h.setMessage(failMsg);
+          } else {
+            notify(failMsg, { type: 'warning', dedupeKey: 'quiz-generate' });
+          }
+          return;
+        }
         if (opts?.onProgress) opts.onProgress(t('qs.batchFallback'));
-        else notify('批量出题失败，已改为逐篇生成', { type: 'warning', dedupeKey: 'quiz-generate' });
+        else notify(t('qs.batchFallback'), { type: 'warning', dedupeKey: 'quiz-generate' });
       }
     }
 
@@ -217,10 +246,12 @@ export class QuizMasterUI {
         console.warn(`出题失败 ${note.id}:`, msg);
         if (!firstError) firstError = msg || t('ai.error.unknown');
         failCount++;
+        // 确定性失败（鉴权失效/限流/配额）：本批不再逐篇重试，直接中止
+        if (isDeterministicAiError(e)) break;
       }
     }
     if (okCount > 0) notify(t('qs.batchDone', { n: okCount }), { type: 'success' });
-    if (failCount > 0) notify(`${failCount} 篇笔记出题失败${firstError ? `（${firstError}）` : ''}`, { type: 'warning', dedupeKey: 'quiz-generate' });
+    if (failCount > 0) notify(t('qs.partialFail', { n: failCount, error: firstError ? `（${firstError}）` : '' }), { type: 'warning', dedupeKey: 'quiz-generate' });
   }
 
   /** ticket 141：普通做题模式（startQuiz/showLoadingPopup）删除——独立入口 ticket 098 退役后

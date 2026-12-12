@@ -716,7 +716,9 @@ textarea.bzrv-input { height: auto; min-height: 80px; padding: 8px 10px; line-he
   display: flex;
   flex-direction: column;
   padding: var(--bzrv-space-lg);
-  overflow-y: auto;
+  /* 壳自身不滚：头行（.bzrv-dialog-head）钉住，滚动只发生在 .bzrv-dialog-body；
+     没有内容区容器的旧流程框在自身规则里回退到壳滚动兜底。 */
+  overflow: hidden;
 }
 /* 弹窗头行（标题 + 可选关闭钮） */
 .bzrv-dialog-head {
@@ -728,7 +730,8 @@ textarea.bzrv-input { height: auto; min-height: 80px; padding: 8px 10px; line-he
   flex-shrink: 0;
 }
 .bzrv-dialog-title { font-size: 15.5px; line-height: 1.35; letter-spacing: -.01em; font-weight: var(--bzrv-weight-semibold); color: var(--bzrv-text-1); }
-.bzrv-dialog-body { display: flex; flex-direction: column; min-height: 0; }
+/* 内容区：撑满头行之外的剩余高度，单独滚动（壳不滚，头行与关闭钮不跟着走） */
+.bzrv-dialog-body { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 /* 抽屉抓手：桌面隐藏，手机由下方抽屉档打开 */
 .bzrv-drawer-grip { display: none; }
 /* 抽屉遮罩底色独立一层：只淡出它，不把弹窗一起变透明 */
@@ -1307,25 +1310,6 @@ textarea.bzrv-input { height: auto; min-height: 80px; padding: 8px 10px; line-he
   border-top: 1px solid var(--bzrv-border);
   padding: var(--bzrv-space-sm) var(--bzrv-space-md);
 }
-
-/* ── 滑动底片 .bzrv-slide-pill（core/ui/slide-pill.ts）──
-   容器里的一片绝对定位高亮，位置/尺寸由 JS 按目标项矩形驱动：常驻在选中项上、
-   悬停跟随、移开回落。宿主容器需 position: relative。各域只覆盖配色（底色/圆角/投影），
-   别重写定位与过渡——那是两侧唯一的机制源；时长/曲线要改走 --bzrv-pill-dur / --bzrv-pill-ease。
-   刻意不做 prefers-reduced-motion 分支：这条动效是用户点名要的，放缓/砍掉都等于替他改决定。 */
-.bzrv-slide-pill {
-  position: absolute; left: 0; top: 0;
-  border-radius: var(--bzrv-radius-sm);
-  background: var(--bzrv-surface-hover);
-  pointer-events: none;
-  opacity: 0;
-  transition: transform var(--bzrv-pill-dur, var(--bzrv-dur-fast)) var(--bzrv-pill-ease, var(--bzrv-ease-out)),
-    width var(--bzrv-pill-dur, var(--bzrv-dur-fast)) var(--bzrv-pill-ease, var(--bzrv-ease-out)),
-    height var(--bzrv-pill-dur, var(--bzrv-dur-fast)) var(--bzrv-pill-ease, var(--bzrv-ease-out)),
-    opacity var(--bzrv-pill-dur, var(--bzrv-dur-fast)) ease;
-}
-.bzrv-slide-pill.is-visible { opacity: 1; }
-.bzrv-slide-pill.is-instant { transition: none; }
 
 /* ── 重排幽灵 .bzrv-flip-ghost（core/ui/flip.ts）──
    「消失的件」按旧矩形留下的一枚残影，淡出后自清。宿主容器需 position: relative。
@@ -3499,56 +3483,6 @@ a.bzrv-crumb:hover, button.bzrv-crumb:hover { color: var(--bzrv-text-1); }
   white-space: nowrap;
 }
 
-/* ── 勾选框（自绘：原生 checkbox 会被主题改成各家样子，同一个弹窗换个主题就变样） ── */
-.bzrv-deps-ck {
-  appearance: none;
-  -webkit-appearance: none;
-  margin: 0;
-  width: 14px;
-  height: 14px;
-  flex: none;
-  border: 1.5px solid var(--bzrv-border-strong);
-  border-radius: 4px;
-  background: var(--bzrv-surface-2);
-  cursor: pointer;
-  position: relative;
-  transform: translateY(2px); /* 与 13.5px 名称的视觉基线对齐 */
-}
-@media (hover: hover) {
-  .bzrv-deps-ck:hover { border-color: var(--bzrv-text-3); }
-}
-.bzrv-deps-ck:checked { background: var(--bzrv-brand); border-color: var(--bzrv-brand); }
-.bzrv-deps-ck:checked::after {
-  content: "";
-  position: absolute;
-  left: 4px;
-  top: 1px;
-  width: 4px;
-  height: 7px;
-  border: 1.6px solid var(--bzrv-on-brand);
-  border-top: 0;
-  border-left: 0;
-  transform: rotate(42deg);
-}
-.bzrv-deps-ck:focus-visible { outline: var(--bzrv-focus-ring); outline-offset: 2px; }
-/* disabled 的勾选框不触发 change、也不进 Tab 序列：必装项靠它表达「改不了」。
-   压到 .45 而不是 .3——太淡会被读成「不可用」，这里要的是「已锁定」。 */
-.bzrv-deps-ck:disabled { cursor: default; }
-.bzrv-deps-ck:disabled:checked { opacity: 0.45; }
-/* 单选：外圈变圆 + 内点 */
-.bzrv-deps-ck--r { border-radius: 50%; }
-.bzrv-deps-ck--r:checked::after {
-  content: "";
-  left: 3.5px;
-  top: 3.5px;
-  width: 5px;
-  height: 5px;
-  border: 0;
-  border-radius: 50%;
-  background: var(--bzrv-on-brand);
-  transform: none;
-}
-
 /* ── 模型表（嵌入 / 重排 / 转写）：缩进 36px 挂在 Ollama 那一行下面 ── */
 .bzrv-deps-tw { padding: 12px 14px 14px 36px; }
 .bzrv-deps-tb { width: 100%; border-collapse: collapse; font-size: 11.5px; }
@@ -3574,7 +3508,6 @@ a.bzrv-crumb:hover, button.bzrv-crumb:hover { color: var(--bzrv-text-1); }
   color: var(--bzrv-text-1);
   white-space: nowrap;
 }
-.bzrv-deps-tb .bzrv-deps-name .bzrv-deps-ck { margin-right: 7px; transform: translateY(1px); }
 .bzrv-deps-tb .bzrv-deps-num {
   font-size: 11px;
   color: var(--bzrv-text-2);
@@ -3902,26 +3835,6 @@ a.bzrv-crumb:hover, button.bzrv-crumb:hover { color: var(--bzrv-text-1); }
   cursor: pointer;
 }
 
-.bzrv-tut-play {
-  flex: none;
-  width: 38px;
-  height: 38px;
-  border-radius: 50%;
-  display: grid;
-  place-items: center;
-  background: var(--bzrv-brand);
-  color: var(--bzrv-on-brand);
-}
-
-/* 三角播放符号：纯 CSS，不额外引图标 */
-.bzrv-tut-play::before {
-  content: '';
-  border-left: 11px solid currentColor;
-  border-top: 7px solid transparent;
-  border-bottom: 7px solid transparent;
-  margin-left: 3px;
-}
-
 .bzrv-tut-cover-text { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .bzrv-tut-kicker { font-size: 10.5px; letter-spacing: 0.14em; color: var(--bzrv-text-3); }
 .bzrv-tut-name { font-size: 15px; font-weight: 650; letter-spacing: 0.02em; color: var(--bzrv-text-1); }
@@ -4140,7 +4053,6 @@ a.bzrv-crumb:hover, button.bzrv-crumb:hover { color: var(--bzrv-text-1); }
   .bzrv-tut-cover { padding: 14px; gap: 12px; }
   .bzrv-tut-kicker { font-size: var(--bzrv-font-caption); }
   .bzrv-tut-name { font-size: var(--bzrv-font-emphasis); }
-  .bzrv-tut-play { width: 44px; height: 44px; }
 
   /* 底部浮层让位：由 core/ui/bottom-gap 实测写 --bzrv-bottom-gap。
      面板壳只让这一次；底栏/评级条不再各自叠 56/92 的写死值。 */

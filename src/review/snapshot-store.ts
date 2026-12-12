@@ -8,11 +8,11 @@ import type { App } from 'obsidian';
 import { storageDir } from '../core/storage';
 import {
   SNAPSHOT_DIR_NAME,
+  hasLocalSnapshot,
   isSnapshotName,
   latestSnapshot,
   pickOverLimit,
   pickPrunable,
-  snapshotDay,
   snapshotName,
 } from './snapshot';
 
@@ -80,9 +80,9 @@ async function writeOne(app: App, raw: string, now: Date): Promise<string> {
 export async function writeDailySnapshot(app: App, raw: string, now: Date = new Date()): Promise<string | null> {
   if (!raw) return null;
   try {
-    const day = snapshotDay(now);
     const names = await listSnapshots(app);
-    if (names.some((n) => n.startsWith(`review.${day}-`))) return null;
+    // 日键按本地日历日判：同一自然日只留一份，跨本地日必留新的一份（旧 UTC 口径凌晨 0–8 点会漏留）
+    if (hasLocalSnapshot(names, now)) return null;
     return await writeOne(app, raw, now);
   } catch (e) {
     console.warn('[review] 快照写入失败（不影响主数据）', e);

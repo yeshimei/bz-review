@@ -43,6 +43,18 @@ export function dateKey(d: Date): string {
   return localDayKey(d);
 }
 
+/**
+ * 记忆保持率 → 0–100 整数百分比（展示侧单源）。
+ *
+ * 存盘历史值是 0–100；运行时均值 / 当前 R 是 0–1 比例。≤1 按比例放大，>1 视为已是百分值。
+ * 管理器详情与统计页两处共用这一份，不再各写一套——历史值又乘 100 会显示成 8500%。
+ */
+export function retentionPct(value: number | null | undefined): number | null {
+  if (value == null || !Number.isFinite(Number(value))) return null;
+  const v = Number(value);
+  return v <= 1 ? Math.round(v * 100) : Math.round(v);
+}
+
 /** 解析 reviewHistory 成 { timestamp, rating, stage, stability, R? } 列表 */
 export interface HistoryEntry {
   timestamp: string;
