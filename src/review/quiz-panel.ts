@@ -36,7 +36,9 @@ import {
   listVaultNotes,
   pickRoundQuestions,
   resolveScopeNotes,
+  reviewBatchForScope,
 } from './quiz-panel-data';
+import { tryGetSettings } from '../core/settings-provider';
 
 type QuizScope = 'all' | 'folder' | 'note';
 
@@ -57,8 +59,6 @@ function setMarkup(el: HTMLElement, html: string): void {
   el.replaceChildren(...Array.from(doc.body.childNodes, (n) => document.importNode(n, true)));
 }
 
-/** 默认本轮题量（20 题≈15 分钟一组，考试周刷一小时可连开三轮） */
-const DEFAULT_BATCH = 20;
 /** 「全部/文件夹」范围按批出题（审查修复）：每批笔记数上限——引擎 ensureQuestions 一次
  *  AI 调用拼全部 missing 笔记全文，整库单次必超 token/超时后降级数百次串行；面板侧按批
  *  循环驱动，批间汇报进度。 */
@@ -75,9 +75,8 @@ class QuizPracticePanel {
   private popup: HTMLElement;
   private content: HTMLElement;
   private escHandle: { unregister: () => void } | null = null;
-  private state: { scope: QuizScope; batch: number; folders: string[]; notePath: string } = {
+  private state: { scope: QuizScope; folders: string[]; notePath: string } = {
     scope: 'all',
-    batch: DEFAULT_BATCH,
     folders: [],
     notePath: '',
   };
@@ -168,7 +167,6 @@ class QuizPracticePanel {
     const [count, ready] = await Promise.all([this.probeBankCount(), isAiReady()]);
     setMarkup(this.content, quizPracticeSetupHtml({
       scope: this.state.scope,
-      batch: this.state.batch,
       folders: this.state.folders,
       notePath: this.state.notePath,
       bankCount: count,
@@ -184,7 +182,7 @@ class QuizPracticePanel {
   private captureFocusKey(): string | null {
     const el = document.activeElement;
     if (!(el instanceof HTMLElement) || !this.content.contains(el)) return null;
-    for (const attr of ['data-scope', 'data-batch', 'data-rm-folder', 'data-act', 'data-role']) {
+    for (const attr of ['data-scope', 'data-rm-folder', 'data-act', 'data-role']) {
       const v = el.getAttribute(attr);
       if (v != null) return `${attr}=${v}`;
     }
@@ -231,19 +229,6 @@ class QuizPracticePanel {
           this.state.scope = v;
           void this.renderSetup();
         }
-      });
-    });
-    this.content.querySelectorAll<HTMLButtonElement>('[data-batch]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const v = Number(btn.dataset.batch);
-        if (Number.isNaN(v) || v === this.state.batch) return;
-        this.state.batch = v;
-        // E5：纯本地档位只切 is-on 选中态 + 记 state，不整表重渲染、不重读题库
-        this.content.querySelectorAll<HTMLButtonElement>('[data-batch]').forEach((b) => {
-          const on = Number(b.dataset.batch) === v;
-          b.classList.toggle('is-on', on);
-          b.setAttribute('aria-checked', String(on));
-        });
       });
     });
     this.content.querySelectorAll<HTMLButtonElement>('[data-rm-folder]').forEach((btn) => {
@@ -326,7 +311,10 @@ class QuizPracticePanel {
       if (this.cancelled) return;
       const bank = await quizUI.manager.loadQuiz(app); // 循环外一次读题库（审查修复：不再逐篇 O(N) 读盘）
       const collected = await collectQuestionsForNotes(bank, paths);
-      const picked = pickRoundQuestions(collected, this.state.batch);
+      /* 显示题量由设置 quizReviewScope 控制：half = 洗牌取一半，all = 全部带上；
+         面板上不再重复提供一半/全部开关。 */
+      const scope = tryGetSettings().quizReviewScope === 'half' ? 'half' : 'all';
+      const picked = pickRoundQuestions(collected, reviewBatchForScope(scope));
       if (!picked.length) {
         notice(t('qp.failed'), 'warning');
         return;

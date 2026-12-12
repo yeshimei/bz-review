@@ -1372,10 +1372,9 @@ export function sprintSummaryHtml(p: { total: number; passed: number; failed: nu
 
 // ==================== 做题练习独立面板（issue 362；壳见 quiz-panel.ts） ====================
 
-/** 做题练习设置视图上下文（scope=all 整库 / folder 按文件夹 / note 单篇；batch≤0 = 不限） */
+/** 做题练习设置视图上下文（scope=all 整库 / folder 按文件夹 / note 单篇；显示题量由设置控制） */
 export interface QuizPracticeSetupCtx {
   scope: 'all' | 'folder' | 'note';
-  batch: number;
   /** folder 范围已选目录（'' = 库根目录） */
   folders: string[];
   /** note 范围已选笔记路径 */
@@ -1387,7 +1386,7 @@ export interface QuizPracticeSetupCtx {
   aiReady?: boolean;
 }
 
-/** 出题范围段选与题量段选的档位（markup 单源；quiz-panel.ts 经 data-* 委托绑定）。
+/** 出题范围段选档位（markup 单源；quiz-panel.ts 经 data-* 委托绑定）。
  *  每次渲染现取 t()：模块级常量会把语言冻在加载那一刻。 */
 function quizScopeOpts(): Array<{ v: 'all' | 'folder' | 'note'; label: string }> {
   return [
@@ -1396,24 +1395,12 @@ function quizScopeOpts(): Array<{ v: 'all' | 'folder' | 'note'; label: string }>
     { v: 'note', label: t('quiz.scope.note') },
   ];
 }
-function quizBatchOpts(): Array<{ v: number; label: string }> {
-  return [
-    { v: 10, label: t('quiz.batchN', { n: 10 }) },
-    { v: 20, label: t('quiz.batchN', { n: 20 }) },
-    { v: 30, label: t('quiz.batchN', { n: 30 }) },
-    { v: 0, label: t('quiz.unlimited') },
-  ];
-}
 
-/** 做题练习设置视图（头行 + 范围段选 + 范围详情行 + 题量段选 + 题库 meta + 开始钮） */
+/** 做题练习设置视图（头行 + 范围段选 + 范围详情行 + 题库 meta + 开始钮） */
 export function quizPracticeSetupHtml(ctx: QuizPracticeSetupCtx): string {
   const scopeSeg = quizScopeOpts().map(
     (o) =>
       `<button type="button" class="bzrv-segmented-btn${o.v === ctx.scope ? ' is-on' : ''}" data-scope="${o.v}" role="radio" aria-checked="${o.v === ctx.scope}">${o.label}</button>`
-  ).join('');
-  const batchSeg = quizBatchOpts().map(
-    (o) =>
-      `<button type="button" class="bzrv-segmented-btn${o.v === ctx.batch ? ' is-on' : ''}" data-batch="${o.v}" role="radio" aria-checked="${o.v === ctx.batch}">${o.label}</button>`
   ).join('');
   let detail: string;
   if (ctx.scope === 'all') {
@@ -1467,10 +1454,6 @@ export function quizPracticeSetupHtml(ctx: QuizPracticeSetupCtx): string {
           <div class="bzrv-qp-sec-label">${t('quiz.scope')}</div>
           <div class="bzrv-segmented" role="radiogroup"><span class="bzrv-sr-only">${t('quiz.scope')}</span>${scopeSeg}</div>
           <div class="bzrv-qp-detail-wrap">${detail}</div>
-        </div>
-        <div class="bzrv-qp-sec">
-          <div class="bzrv-qp-sec-label">${t('quiz.batch')}</div>
-          <div class="bzrv-segmented" role="radiogroup"><span class="bzrv-sr-only">${t('quiz.batch')}</span>${batchSeg}</div>
         </div>
         <div class="bzrv-qp-meta" data-role="bank-meta">${meta}</div>
         <button class="bzrv-btn bzrv-btn--primary bzrv-qp-start" data-act="start">${t('quiz.start')}</button>

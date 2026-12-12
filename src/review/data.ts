@@ -589,6 +589,25 @@ export class ReviewDataManager {
   }
 
   /**
+   * 更新卡片的列表标题（2026-12-12）。
+   *
+   * 传 `null` / 空串清掉显式标题（回到按卡面内容派生）；非空则存简短标题。
+   * 显式标题在 `cardTitleOf` 里优先于派生内容，所以手改过的标题不会被后续
+   * 自动生成或重载覆盖。
+   */
+  async updateCardTitle(key: string, title: string | null): Promise<boolean> {
+    const trimmed = String(title ?? '').trim();
+    return this.mutate((items) => {
+      const item = items.find((i) => i.filePath === key && isCardItem(i));
+      if (!item || !item.card) return false;
+      if (trimmed) item.card.displayTitle = trimmed;
+      else delete item.card.displayTitle;
+      item.name = cardTitleOf(item.card);
+      return true;
+    });
+  }
+
+  /**
    * 给一张抽认卡生成反向卡（问句与答案对调）。
    * 复用 Anki 导入 `#rev` 的口径：新卡 key = 原 key + '#rev'，正文=q、qa 互换；
    * 两张卡共享 groupId（同轮只出一张），反向卡 reverseOf 指向原卡。

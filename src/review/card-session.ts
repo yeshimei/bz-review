@@ -22,6 +22,7 @@ import type { Rating } from './fsrs';
 import type { CardMode } from './card-ai';
 import { QUIZ_RATIO, pickCardQuestions } from './card-quiz';
 import type { QuizQuestion } from './quiz-core/manager';
+import { gradeQuizPick } from './quiz-core/grading';
 import { checkBlanks, renderClozeHtmlParts } from './cloze';
 import { normalizeTemplate, fieldValue } from './card-template';
 import { contextPromptOf } from './context';
@@ -677,7 +678,7 @@ export class CardSession {
     const got = Array.from(new Set(picked)).sort((a, b) => a - b);
     const want = q.correctIndices.slice().sort((a, b) => a - b);
     round.picked = got;
-    if (got.length === want.length && got.every((v, i) => v === want[i])) round.correct += 1;
+    if (gradeQuizPick(got, want)) round.correct += 1;
     else round.wrong += 1;
     round.pending = [];
     this.render();

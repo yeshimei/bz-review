@@ -48,4 +48,61 @@ describe('cardTitleOf：按方式取短标题', () => {
   it('缺书名时回落全文截断', () => {
     expect(cardTitleOf(card({ bookTitle: '', chapterTitle: '' }))).toBe('婚姻是一座城');
   });
+
+  it('显式标题优先于问句：手改过的标题不被内容派生覆盖', () => {
+    const got = cardTitleOf(
+      card({
+        mode: 'flashcard',
+        qa: { q: '方鸿渐是谁？', a: '主角', at: 1 },
+        displayTitle: '我自己起的短标题',
+      })
+    );
+    expect(got).toBe('我自己起的短标题');
+  });
+
+  it('媒体卡先取正面提示', () => {
+    const got = cardTitleOf(
+      card({
+        mode: 'media',
+        text: '',
+        frontHint: '这张图里画了什么',
+        media: { images: ['attachments/castle-sunset.jpg'] },
+      })
+    );
+    expect(got).toBe('这张图里画了什么');
+  });
+
+  it('媒体卡退回图片文件名（去扩展名、连字符换空格）', () => {
+    const got = cardTitleOf(
+      card({
+        mode: 'media',
+        text: '',
+        media: { images: ['attachments/castle-sunset.jpg'] },
+      })
+    );
+    expect(got).toBe('castle sunset');
+  });
+
+  it('图片遮挡卡退回遮挡图文件名', () => {
+    const got = cardTitleOf(
+      card({
+        mode: 'occlusion',
+        text: '',
+        occlusion: { image: 'attachments/relativity.png', regions: [] },
+      })
+    );
+    expect(got).toBe('relativity');
+  });
+
+  it('首句关键词：只取第一个句子并去掉引用符号与句末标点（2026-12-12 清单第 8 行）', () => {
+    const got = cardTitleOf(card({ mode: 'plain', text: '> 婚姻是一座围城。城外的人想进去，城里的人想出来。' }));
+    expect(got).toBe('婚姻是一座围城');
+  });
+
+  it('长首句仍按 40 字收口', () => {
+    const long = '婚姻是一座围城'.repeat(10) + '。城外的人想进去。';
+    const got = cardTitleOf(card({ mode: 'plain', text: long }));
+    expect(got.length).toBeLessThanOrEqual(41);
+    expect(got.endsWith('…')).toBe(true);
+  });
 });

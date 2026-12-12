@@ -224,6 +224,11 @@ export default interface BzSettings {
   shuffleQuestions: boolean;
   /** 做题家：出题难度 */
   difficulty: string;
+  /**
+   * 复习会话显示题量（2026-12-12 用户拍板）：'all' = 总题库全部带上（默认），
+   * 'half' = 洗牌后只取一半。只控制复习/练习会话实际取题数量，不影响 AI 题型比例。
+   */
+  quizReviewScope: 'half' | 'all';
 
   // ===== AI（划线卡的抽认卡与出题要用）=====
   aiProvider: string;
@@ -248,6 +253,11 @@ export default interface BzSettings {
    * 内存里，不写回本插件、不改对方文件。关掉即各用各的。
    */
   aiShareReader: boolean;
+  /**
+   * 制卡默认使用 AI（2026-12-12 用户要求）。默认开；关掉后抽认卡、做题、挖空
+   * 进确认页时都不先调模型，由用户自己写题面，确认页再给「AI 生成」按钮按需补。
+   */
+  aiCardDefault: boolean;
   /** 第二大脑的本地 Ollama 地址（向量化拉模型列表用） */
   secondBrainOllamaUrl: string;
   /** 第二大脑在移动端的远程 Ollama 地址 */
@@ -330,6 +340,8 @@ export const DEFAULT_SETTINGS: BzSettings = {
   enableMultipleChoice: true,
   shuffleQuestions: true,
   difficulty: 'medium',
+  /* 默认复习会话带上全部题目；需要刷一半时再切「一半」 */
+  quizReviewScope: 'all',
 
   aiProvider: '',
   aiApiKeys: {},
@@ -345,6 +357,8 @@ export const DEFAULT_SETTINGS: BzSettings = {
   aiThinkingOverrides: {},
   /* 默认共享：新手多半只在一边填过 AI，另一边不该让他再抄一遍密钥 */
   aiShareReader: true,
+  /* 默认用 AI 制卡：新手装好插件就有题面；想全程手写的人在 AI 组里关掉 */
+  aiCardDefault: true,
   secondBrainOllamaUrl: '',
   secondBrainRemoteOllamaUrl: '',
 

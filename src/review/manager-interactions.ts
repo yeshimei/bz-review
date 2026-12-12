@@ -12,6 +12,7 @@ import { cardModeLabel } from './card-mode-meta';
 import { isBuried } from './card-manager';
 import { openRichDialog } from './manager-dialog-shell';
 import { cardTitleOf } from './card-title';
+import { displayBookTitle } from './manual-card';
 import { formatLocalDayOf } from './format-date';
 import { t } from '../i18n';
 
@@ -153,7 +154,7 @@ export function openManagerDrawer(opts: {
      没有 qa / displayTitle 的老卡会回落到「书名 · 章节」，这时标题改用正面内容截断，
      保证两行不是同一句。 */
   const source = card
-    ? [String(card.bookTitle ?? '').trim(), String(card.chapterTitle ?? '').trim()].filter(Boolean).join(' · ')
+    ? [displayBookTitle(card), String(card.chapterTitle ?? '').trim()].filter(Boolean).join(' · ')
     : deck;
   const front = card
     ? card.qa?.q || card.frontHint || String(card.text ?? '').slice(0, 220)

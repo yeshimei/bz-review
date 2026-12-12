@@ -21,8 +21,6 @@ import { Platform, type App } from 'obsidian';
 import { notice } from '../core/notice';
 import { uiModal } from '../core/ui/modal';
 import { confirmDiscard } from '../core/flow-dialog';
-import { AutoList } from '../core/ui/autolist';
-import { WIZARD_BATCH } from './list-window';
 import { getSettings, saveSettings } from '../core/settings-provider';
 import { t } from '../i18n';
 import { aiReadyOrGuide } from './ai-guide';
@@ -33,7 +31,8 @@ import {
   type CardPrepareContext,
 } from './card-ai';
 import { defaultCardMethod } from './card-mode';
-import { generateOneQuizQuestion } from './card-quiz';
+import { generateOneQuizQuestion, QUIZ_OPTIONS_MIN, QUIZ_OPTIONS_MAX } from './card-quiz';
+import { isManualCardKey } from './manual-card';
 import { ruleCloze } from './cloze';
 import { paraTextLength, textOffsetIn } from './cloze-dom';
 import type { ReviewCard } from './data';
@@ -53,6 +52,7 @@ import {
   auditText,
   clipTitle,
   draftToInput,
+  groupDraftsByNote,
   markWizardStates,
   modeLabelOf,
   modeNeedsAI,
@@ -201,11 +201,15 @@ class CardWizard {
   private generating = false;
   private genDone = 0;
   private fillIndex = -1;
+  /** 正在走 AI「生成 / 重新生成」的那张草稿下标（-1 = 空闲）；按钮 loading 态按它判定 */
+  private regenIndex = -1;
   private remember = false;
   /** 这一屏确认页是因为「新卡默认方式」直接进来的（不是用户在方式屏点的） */
   private presetMode: WizardMode | null = null;
   /** 批量审核进度：真的滚到过视口的卡（按 key 记，重画不丢） */
   private auditSeen = new Set<string>();
+  /** 批量分组折叠状态（按分组 key 记；重画不丢，折叠不重建父视图、不顶滚动条） */
+  private collapsed = new Set<string>();
   private auditObserver: IntersectionObserver | null = null;
   private auditEl: HTMLElement | null = null;
   /** 确认页草稿列表的自动加载实例；整屏重画前销毁 */
@@ -555,25 +559,43 @@ class CardWizard {
     const list = body.createDiv({ cls: 'bzrv-wiz-list' });
     /* 生成中不画任何旧草稿：换方式时上一轮的内容不许在这里闪一下 */
     if (!this.generating) {
-      const paint = (rows: readonly WizardDraft[], start: number): void => {
-        rows.forEach((d, i) => list.appendChild(this.renderCard(d, start + i)));
-        this.watchAudit(list);
-      };
-      paint(this.drafts.slice(0, WIZARD_BATCH), 0);
-      if (this.drafts.length > WIZARD_BATCH) {
-        const sentinel = body.createDiv({ cls: 'bzrv-auto-sentinel' });
-        this.autos.push(
-          new AutoList({
-            host: list,
-            sentinel,
-            items: this.drafts,
-            start: WIZARD_BATCH,
-            batch: WIZARD_BATCH,
-            render: paint,
-          }),
-        );
+      /* 批量按来源笔记分组折叠：折叠只切本组 body 的显隐，不重建父视图、不顶滚动条 */
+      const groups = groupDraftsByNote(this.drafts);
+      for (const g of groups) {
+        const section = list.createDiv({ cls: 'bzrv-wiz-group' });
+        section.dataset.group = g.key;
+        const collapsed = this.collapsed.has(g.key);
+        const head = section.createDiv({ cls: 'bzrv-wiz-group-head' });
+        head.createSpan({ cls: 'bzrv-wiz-group-arrow', text: collapsed ? '▸' : '▾' });
+        if (g.title) {
+          head.createSpan({ cls: 'bzrv-wiz-group-title', text: g.title });
+        }
+        head.createSpan({ cls: 'bzrv-wiz-group-count', text: String(g.drafts.length) });
+        head.addEventListener('click', () => this.toggleGroup(g.key));
+        const groupBody = section.createDiv({ cls: 'bzrv-wiz-group-body' + (collapsed ? ' is-collapsed' : '') });
+        g.drafts.forEach((d) => {
+          const idx = this.drafts.indexOf(d);
+          groupBody.appendChild(this.renderCard(d, idx));
+        });
       }
+      this.watchAudit(list);
     }
+  }
+
+  /** 折叠 / 展开一组：只切本组 body 的显隐与箭头，不重建父视图、不动其它组与滚动位置 */
+  private toggleGroup(key: string): void {
+    if (this.collapsed.has(key)) this.collapsed.delete(key);
+    else this.collapsed.add(key);
+    const section = this.root.querySelector<HTMLElement>(`[data-group="${CSS.escape(key)}"]`);
+    if (!section) {
+      this.render();
+      return;
+    }
+    const collapsed = this.collapsed.has(key);
+    const body = section.querySelector<HTMLElement>('.bzrv-wiz-group-body');
+    const arrow = section.querySelector<HTMLElement>('.bzrv-wiz-group-arrow');
+    if (body) body.classList.toggle('is-collapsed', collapsed);
+    if (arrow) arrow.textContent = collapsed ? '▸' : '▾';
   }
 
   /** 滚到过的卡记进 auditSeen，进度行跟着改（批量审核时才挂） */
@@ -602,10 +624,14 @@ class CardWizard {
     const box = createDiv({ cls: 'bzrv-wiz-card' });
     box.dataset.key = d.key;
     const head = box.createDiv({ cls: 'bzrv-wiz-card-head' });
-    head.createSpan({
-      cls: 'bzrv-wiz-card-title',
-      text: `${i + 1}. ${d.chapterTitle || d.bookTitle}`,
-    });
+    /* 手动卡没有真实出处，bookTitle 只是占位名：标题行整行隐掉，不把「手动创建」当书名显示。 */
+    const headTitle = (d.chapterTitle || d.bookTitle || '').trim();
+    if (!isManualCardKey(d.key) && headTitle) {
+      head.createSpan({
+        cls: 'bzrv-wiz-card-title',
+        text: `${i + 1}. ${headTitle}`,
+      });
+    }
     const state = this.states[i] ?? 'new';
     head.createSpan({
       cls: 'bzrv-wiz-tag is-' + state,
@@ -682,39 +708,175 @@ class CardWizard {
     const input = row.createEl('input', { cls: 'bzrv-wiz-input' });
     input.type = 'text';
     input.value = q.question;
-    /* 做题卡：AI 生成的题目内容只读（2026-12-04 用户口径）。想换题面，
-       返回方式页重新选一种方式；编辑原卡例外，允许改。 */
-    if (this.opts.edit) input.addEventListener('input', () => { q.question = input.value; });
-    else {
-      input.readOnly = true;
-      input.addClass('is-readonly');
-      input.setAttribute('aria-readonly', 'true');
-    }
+    /* 2026-12-12（清单 1212 第 2 条）：AI 做题卡的题干、选项与正确答案都允许改——
+       生成只是草稿，用户才是最后拍板的人，不再只读。 */
+    input.addEventListener('input', () => { q.question = input.value; });
 
     const opts = row.createDiv({ cls: 'bzrv-wiz-opts' });
     q.options.forEach((o, oi) => {
       const line = opts.createDiv({ cls: 'bzrv-wiz-opt' });
       if (q.correctIndices.includes(oi)) line.addClass('is-correct');
-      line.createSpan({ cls: 'bzrv-wiz-opt-k', text: String.fromCharCode(65 + oi) });
-      line.createSpan({ cls: 'bzrv-wiz-opt-t', text: o });
-      if (q.correctIndices.includes(oi)) line.createSpan({ cls: 'bzrv-wiz-opt-mark', text: '✓' });
+      const key = line.createEl('button', { cls: 'bzrv-wiz-opt-k', text: String.fromCharCode(65 + oi) });
+      key.type = 'button';
+      key.setAttribute('aria-pressed', q.correctIndices.includes(oi) ? 'true' : 'false');
+      key.title = t('wiz.toggleCorrect');
+      const paint = (): void => {
+        const on = q.correctIndices.includes(oi);
+        line.toggleClass('is-correct', on);
+        key.setAttribute('aria-pressed', on ? 'true' : 'false');
+        if (on) {
+          if (!line.querySelector('.bzrv-wiz-opt-mark')) line.createSpan({ cls: 'bzrv-wiz-opt-mark', text: '✓' });
+        } else {
+          line.querySelector('.bzrv-wiz-opt-mark')?.remove();
+        }
+      };
+      key.addEventListener('click', () => {
+        const on = q.correctIndices.includes(oi);
+        /* 至少留一个正确项：再点掉最后一个不让它生效，避免进来就交白卷 */
+        if (on && q.correctIndices.length === 1) {
+          notice(t('wiz.keepOneCorrect'), 'warning');
+          return;
+        }
+        q.correctIndices = on
+          ? q.correctIndices.filter((x) => x !== oi)
+          : [...q.correctIndices, oi].sort((a, b) => a - b);
+        paint();
+      });
+      const opt = line.createEl('input', { cls: 'bzrv-wiz-opt-t bzrv-wiz-opt-in' });
+      opt.type = 'text';
+      opt.value = o;
+      opt.placeholder = t('wiz.optionPh', { k: String.fromCharCode(65 + oi) });
+      opt.addEventListener('input', () => { q.options[oi] = opt.value; });
+      const del = line.createEl('button', { cls: 'bzrv-wiz-opt-del' });
+      del.type = 'button';
+      del.disabled = q.options.length <= QUIZ_OPTIONS_MIN || this.busy;
+      del.appendChild(srOnly(t('wiz.removeOption')));
+      del.createSpan({ text: '✕' });
+      del.addEventListener('click', () => this.removeOption(q, oi));
+      paint();
     });
+    if (q.options.length < QUIZ_OPTIONS_MAX) {
+      const add = opts.createEl('button', { cls: 'bzrv-wiz-mini', text: t('wiz.addOption') });
+      add.type = 'button';
+      add.disabled = this.busy;
+      add.addEventListener('click', () => this.addOption(q));
+    }
     return row;
   }
 
+  /** 删掉一个选项：正确项索引跟着收口（移除被删项、后面的前移；全空则保留第一项） */
+  private removeOption(q: QuizQuestion, oi: number): void {
+    if (q.options.length <= QUIZ_OPTIONS_MIN) {
+      notice(t('wiz.keepTwoOptions'), 'warning');
+      return;
+    }
+    q.options.splice(oi, 1);
+    q.correctIndices = q.correctIndices
+      .filter((x) => x !== oi)
+      .map((x) => (x > oi ? x - 1 : x));
+    if (!q.correctIndices.length) q.correctIndices = [0];
+    this.render();
+  }
+
+  /** 加一个空选项（上限 4） */
+  private addOption(q: QuizQuestion): void {
+    if (q.options.length >= QUIZ_OPTIONS_MAX) return;
+    q.options.push('');
+    this.render();
+  }
+
   private renderTools(body: HTMLElement, i: number): void {
-    /* 编辑页不出「补一道题」：换题面走返回方式页，别在这里混着 */
+    /* 编辑页不出这些工具：换题面 / 补 AI 内容走返回方式页，别在这里混着 */
     if (this.opts.edit) return;
     const d = this.drafts[i];
     if (!d) return;
     if (d.mode === 'plain') return;
     const bar = body.createDiv({ cls: 'bzrv-wiz-tools' });
-    if (d.mode === 'quiz') {
-      const add = bar.createEl('button', { cls: 'bzrv-wiz-mini', text: t('wiz.addQuestion') });
-      add.type = 'button';
-      add.disabled = this.busy;
-      add.addEventListener('click', () => void this.fillOne(i));
+
+    /* 2026-12-12（清单 1212 第 1 条）：确认题面的「AI 生成 / 重新生成」。
+       手动制卡时是补内容，已用过模型时是换一版；两种情况都走同一个重生成。
+       点下即进 loading：转圈 + 短标签「生成中…」、disabled 不能重复点；成功 / 失败都恢复。 */
+    const genLoading = this.regenIndex === i;
+    const gen = bar.createEl('button', {
+      cls: 'bzrv-wiz-mini is-ai' + (genLoading ? ' is-loading' : ''),
+    });
+    gen.type = 'button';
+    gen.disabled = this.busy || genLoading;
+    if (genLoading) {
+      gen.createDiv({ cls: 'bzrv-wiz-spinner' });
+      gen.createSpan({ cls: 'bzrv-wiz-mini-label', text: t('wiz.regenerating') });
+    } else {
+      gen.textContent = d.generatedByAi === true ? t('wiz.aiRegen') : t('wiz.aiGen');
     }
+    gen.addEventListener('click', () => void this.regen(i));
+
+    if (d.mode === 'quiz') {
+      if (d.generatedByAi === true) {
+        const add = bar.createEl('button', { cls: 'bzrv-wiz-mini', text: t('wiz.addQuestion') });
+        add.type = 'button';
+        add.disabled = this.busy;
+        add.addEventListener('click', () => void this.fillOne(i));
+      } else {
+        /* 手动制卡：不调模型，先插一道空题让用户自己填 */
+        const add = bar.createEl('button', { cls: 'bzrv-wiz-mini', text: t('wiz.addQuestionManual') });
+        add.type = 'button';
+        add.disabled = this.busy;
+        add.addEventListener('click', () => {
+          d.questions.push({ question: '', options: ['', '', '', ''], correctIndices: [0], explain: '' });
+          this.pendingScrollKey = d.key;
+          this.render();
+        });
+      }
+    }
+  }
+
+  /**
+   * 按这一张草稿重新生成内容（2026-12-12）。
+   *
+   * 走和首次制卡同一条 generateCardContent，成功就整体替换题面：
+   * 抽认卡换问句、做题卡换题库、挖空重挖；失败只提示，不动现有内容。
+   */
+  private async regen(i: number): Promise<void> {
+    const d = this.drafts[i];
+    if (!d || this.busy) return;
+    if (!(await aiReadyOrGuide(t('ui.regenNeedsAi'), { beforeOpen: () => this.close() }))) return;
+    this.busy = true;
+    this.fillIndex = i;
+    this.regenIndex = i;
+    this.render();
+    let generated: CardContentDraft | null = null;
+    try {
+      generated = await generateCardContent(this.cardOf(d), this.prepareCtx(d.mode, this.cardOf(d)));
+    } catch {
+      generated = null;
+    }
+    this.busy = false;
+    this.fillIndex = -1;
+    this.regenIndex = -1;
+    if (this.cancelled) return;
+    if (!generated) {
+      this.render();
+      notice(t('wiz.retryLater'), 'warning');
+      return;
+    }
+    d.generatedByAi = true;
+    d.aiFailed = false;
+    if (d.mode === 'flashcard') {
+      d.front = String(generated.qa?.q ?? '').trim() || d.front;
+    } else if (d.mode === 'quiz') {
+      d.questions = generated.questions ?? [];
+      d.title = clipTitle(d.questions[0]?.question ?? d.title);
+    } else if (d.mode === 'cloze') {
+      const cloze = generated.cloze;
+      d.cloze = cloze && cloze.blanks.length
+        ? { text: cloze.text, blanks: [...cloze.blanks] }
+        : { text: d.text, blanks: [] };
+      /* 挖空编辑器按 key 缓存了旧区间，内容换了必须清掉重来 */
+      this.clozeStates.delete(d.key);
+    }
+    this.pendingScrollKey = d.key;
+    this.render();
+    notice(t('wiz.regenDone'), 'success');
   }
 
   /* ── 挖空编辑器（鼠标拖选） ───────────────────────────── */
@@ -1252,10 +1414,13 @@ class CardWizard {
    * 这一步要不要真的调 AI。
    *
    * 挖空卡打开「从干净内容开始挖」后，确认页直接给原文，不需要 AI；
-   * 其余需要 AI 的方式（抽认卡 / 做题）照旧先检查配置。
+   * 2026-12-12：AI 组关掉「制卡默认使用 AI」后，抽认卡 / 做题 / 挖空也一律先手写，
+   * 确认页再按需点「AI 生成」；
+   * 其余需要 AI 的方式照旧先检查配置。
    */
   private needsAi(mode: WizardMode): boolean {
     if (!modeNeedsAI(mode)) return false;
+    if (getSettings().aiCardDefault === false) return false;
     if (mode === 'cloze' && getSettings().reviewClozeSkipAi === true) return false;
     return true;
   }
@@ -1316,6 +1481,16 @@ class CardWizard {
       return d;
     }
 
+    /* 2026-12-12：关掉「制卡默认使用 AI」→ 新建卡三种方式都先给空白题面，用户自己写；
+       确认页的「AI 生成」按钮再按这张卡补内容。显式的「重新生成」入口（target）除外，
+       那是用户主动点名要 AI。 */
+    if (getSettings().aiCardDefault === false && !this.opts.target) {
+      d.generatedByAi = false;
+      if (mode === 'cloze') d.cloze = { text: src.text, blanks: [] };
+      /* 抽认卡正面留空（提示语在输入框里），做题卡空题库等用户手动加题 */
+      return d;
+    }
+
     const card = this.cardOf(d);
     let generated: CardContentDraft | null = null;
     try {
@@ -1327,6 +1502,7 @@ class CardWizard {
 
     /* 模型没回来：照旧兜底，但卡上要让用户知道「这版不是 AI 出的」，并给重试 */
     if (!generated) d.aiFailed = true;
+    else d.generatedByAi = true;
 
     if (mode === 'flashcard') {
       /* 出不来就问原文本身：宁可退化成全文回忆，也不给一张空白卡。
@@ -1377,16 +1553,25 @@ class CardWizard {
 
   private validate(): string | null {
     for (const d of this.drafts) {
-      if (d.mode !== 'cloze') continue;
+      /* 2026-12-12：手动制卡时抽认卡正面要自己写，空着不能入库（AI 兜底也不会再填）。 */
+      if (d.mode === 'flashcard' && !d.front.trim()) return t('wiz.frontEmpty');
+      if (d.mode !== 'cloze') {
+        /* 2026-12-12：手动添加的空题不能带进库——题干、四个选项、正确项缺一不可。 */
+        if (d.mode === 'quiz') {
+          if (!d.questions.length) return this.opts.edit ? t('wiz.quizEmptyEdit') : t('wiz.quizEmpty');
+          for (const q of d.questions) {
+            const optionsOk = q.options.length >= QUIZ_OPTIONS_MIN && q.options.length <= QUIZ_OPTIONS_MAX
+              && q.options.every((o) => String(o ?? '').trim());
+            if (!String(q.question ?? '').trim() || !optionsOk || !q.correctIndices.length) {
+              return t('wiz.quizIncomplete');
+            }
+          }
+        }
+        continue;
+      }
       const st = this.clozeState(d);
       const cloze = rangesToCloze(st.plain, st.spans);
       if (!cloze.blanks.length) return t('wiz.clozeEmpty');
-    }
-    /* 编辑是直接写回，卡面不能是空的：先说清楚缺什么，别点了保存没反应 */
-    if (this.opts.edit) {
-      const d = this.drafts[0];
-      if (d?.mode === 'flashcard' && !d.front.trim()) return t('wiz.frontEmpty');
-      if (d?.mode === 'quiz' && !d.questions.length) return t('wiz.quizEmptyEdit');
     }
     return null;
   }
