@@ -227,4 +227,11 @@ export const MGD_EN: Record<MgdMsgKey, string> = {
   'mgd.sch.save': 'Save schedule',
   'mgd.sch.saved': 'Scheduled for {date}',
   'mgd.sch.monthTitle': '{y}-{m}',
+  'mgd.sch.wdMon': 'Mon',
+  'mgd.sch.wdTue': 'Tue',
+  'mgd.sch.wdWed': 'Wed',
+  'mgd.sch.wdThu': 'Thu',
+  'mgd.sch.wdFri': 'Fri',
+  'mgd.sch.wdSat': 'Sat',
+  'mgd.sch.wdSun': 'Sun',
 };

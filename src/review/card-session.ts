@@ -154,10 +154,12 @@ export interface CardSessionOpts {
   mode?: CardMode;
   /** 做题每轮抽多少（分母；1 = 全部，2 = 一半）——由「复习时显示的题目」换算 */
   ratio?: number;
+  /** 断点续跑的起始下标（手动退出后重开面板，接着上次那张继续） */
+  startIndex?: number;
   /** 评完一条：写排期（由调用方负责落盘） */
   onRate: (item: ReviewItem, rating: Rating) => Promise<void>;
-  /** 整轮走完 / 中途退出（completed=true 表示这一轮真的走完了） */
-  onExit: (completed?: boolean) => void;
+  /** 整轮走完 / 中途退出（completed=true 表示这一轮真的走完了）；state 带剩余队列与当前下标供断点保留 */
+  onExit: (completed?: boolean, state?: { index: number; queue: ReviewItem[] } | null) => void;
   /**
    * 让模型出一道问句当提示面（可选）。
    *
@@ -246,6 +248,8 @@ export class CardSession {
 
   constructor(opts: CardSessionOpts) {
     this.opts = opts;
+    /* 断点续跑：从上次退出留下的下标接着走 */
+    this.index = opts.startIndex ?? 0;
   }
 
   start(): void {
@@ -324,11 +328,19 @@ export class CardSession {
 
   /** 点右侧队列或顶部类型 tab 直接跳到那张卡（未评级的卡也允许回看） */
   private jumpTo(index: number): void {
+    /* 正在保存时跳转不生效：保存完成的推进以点击快照为准，避免下标被改写后再 +1 漏卡/错位 */
+    if (this.busy || this.destroyed) return;
     if (index < 0 || index >= this.opts.queue.length || index === this.index) return;
     this.player.stop();
     this.index = index;
     this.resetTransient();
     this.render();
+  }
+
+  /** 手动退出前的本轮断点：剩余队列 + 当前下标，供重开面板接着继续 */
+  leaveState(): { index: number; queue: ReviewItem[] } | null {
+    if (this.index >= this.opts.queue.length) return null;
+    return { index: this.index, queue: this.opts.queue };
   }
 
   /**
@@ -395,12 +407,27 @@ export class CardSession {
     this.render();
   }
 
+  /** 稍后：当前卡移到本轮队尾，不评级不写盘；下一张照常继续 */
+  private postponeCurrent(): void {
+    if (this.busy || this.destroyed) return;
+    const item = this.current();
+    if (!item) return;
+    this.opts.queue.splice(this.index, 1);
+    this.opts.queue.push(item);
+    this.player.stop();
+    this.resetTransient();
+    this.render();
+  }
+
   private async rate(rating: Rating): Promise<void> {
     if (this.busy) return;
     const item = this.current();
     if (!item) return;
     /* 遮挡：所有色块点掉之前不给评级；其他方式各自的按钮/键盘已把门槛放在前面 */
     if (this.isOcclusionMode() && !this.showRating(item)) return;
+    /* 推进基于点击这张卡的快照下标：await 期间用户跳到别的卡，保存完不能再从
+       被改写后的下标 +1，否则漏卡 / 错位 */
+    const rateIndex = this.index;
     this.busy = true;
     let saved = true;
     try {
@@ -420,7 +447,7 @@ export class CardSession {
       this.render();
       return;
     }
-    this.index += 1;
+    this.index = rateIndex + 1;
     this.player.stop();
     this.resetTransient();
     if (this.index >= this.opts.queue.length) {
@@ -825,7 +852,9 @@ export class CardSession {
               ${this.footActionsHtml()}
             </div>
             <div class="bzrv-cs-foot">${
-              this.showRating(item) ? this.ratingHtml() : `<span class="bzrv-cs-hint">${this.footHintHtml()}</span>`
+              this.showRating(item)
+                ? `${this.ratingHtml()}${this.postponeHtml()}`
+                : `<span class="bzrv-cs-hint">${this.footHintHtml()}</span>${this.postponeHtml()}`
             }</div>
           </div>
           <aside class="bzrv-cs-side">
@@ -1269,13 +1298,21 @@ export class CardSession {
     ).join('')}</div>`;
   }
 
+  /** 「稍后」按钮：当前卡移队尾，不评级不写盘（文案复用跳过语义，不另加词条） */
+  private postponeHtml(): string {
+    return `<button type="button" class="bzrv-btn bzrv-cs-postpone" data-act="postpone"><span class="bzrv-sr-only">${t('sprint.skipSr')}</span>${t('bar.skip')}</button>`;
+  }
+
   private bind(host: HTMLElement): void {
     /* 退出键：触屏用户进了会话没有物理 Esc，遮罩又被整屏面板盖死——没有这个
        按钮就只能把整轮做完或者杀 App。与 Esc 同一语义（中途退不接下一批）。 */
     host.querySelector('[data-act="exit"]')?.addEventListener('click', () => {
+      /* 退出前先留住本轮断点：重开面板能接着上次继续 */
+      const state = this.leaveState();
       this.destroy();
-      this.opts.onExit(false);
+      this.opts.onExit(false, state);
     });
+    host.querySelector('[data-act="postpone"]')?.addEventListener('click', () => this.postponeCurrent());
     host.querySelector('[data-act="reveal"]')?.addEventListener('click', () => this.reveal());
     host.querySelector('[data-act="check"]')?.addEventListener('click', () => this.submitCloze());
     /* 遮掩：点灰块揭开那一处；「全部揭开」一次掀完 */

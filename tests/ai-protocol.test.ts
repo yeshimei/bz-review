@@ -53,6 +53,7 @@ describe('AI 协议适配（anthropic / openai 两家同源）', () => {
       status: 200,
       body: null,
       json: async () => ({ content: [{ type: 'text', text: '好' }] }),
+      text: async () => JSON.stringify({ content: [{ type: 'text', text: '好' }] }),
     });
     vi.stubGlobal('fetch', fetchMock);
     const text = await createAI().prompt('只回一个字：好');
@@ -94,6 +95,7 @@ describe('AI 协议适配（anthropic / openai 两家同源）', () => {
       status: 200,
       body: null,
       json: async () => ({ choices: [{ message: { content: '好' } }] }),
+      text: async () => JSON.stringify({ choices: [{ message: { content: '好' } }] }),
     });
     vi.stubGlobal('fetch', fetchMock);
     await createAI().prompt('x');
@@ -129,6 +131,7 @@ describe('AI 协议适配（anthropic / openai 两家同源）', () => {
       status: 200,
       body: null,
       json: async () => ({ choices: [{ message: { content: '好' } }] }),
+      text: async () => JSON.stringify({ choices: [{ message: { content: '好' } }] }),
     });
     vi.stubGlobal('fetch', fetchMock);
     await createAI().prompt('x');

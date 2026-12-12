@@ -424,14 +424,9 @@ export function parseAnkiFile(content: string, sourceName: string, title?: strin
     for (let i = 0; i < cells.length; i++) {
       if (metaCols.has(i)) continue;
       const rawCell = cells[i] ?? '';
-      /* 非 HTML 行也可能带 [sound:…]（Anki 音频引用不依赖 html 头），一样收进来 */
-      if (!html) {
-        rawCell.replace(/\[sound:([^\]]+)\]/gi, (_all, name: string) => {
-          media(baseName(name));
-          return '';
-        });
-      }
-      fields.push(html ? htmlToText(rawCell, media) : rawCell.trim());
+      /* [sound:…] 收进媒体清单并从正文剥离：非 HTML 行同样处理，剥离结果写回字段；
+         只剩音频的字段留可读占位，不会被后面当空行丢掉 */
+      fields.push(htmlToText(rawCell, media));
     }
     stats.mediaNames += mediaRefs.length;
 

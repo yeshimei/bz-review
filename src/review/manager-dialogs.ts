@@ -1375,7 +1375,16 @@ export function openScheduleDialog(opts: {
     const weekday = (first.getDay() + 6) % 7; // Monday first
     const daysInMonth = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
     const prevDays = new Date(first.getFullYear(), first.getMonth(), 0).getDate();
-    let cells = ['一', '二', '三', '四', '五', '六', '日']
+    const weekdayLabels = [
+      t('mgd.sch.wdMon'),
+      t('mgd.sch.wdTue'),
+      t('mgd.sch.wdWed'),
+      t('mgd.sch.wdThu'),
+      t('mgd.sch.wdFri'),
+      t('mgd.sch.wdSat'),
+      t('mgd.sch.wdSun'),
+    ];
+    let cells = weekdayLabels
       .map((d) => `<span class="bzrv-mgd-dn">${d}</span>`)
       .join('');
     for (let i = 0; i < weekday; i++) {

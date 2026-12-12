@@ -25,6 +25,7 @@
  * - z-index 动态发号（ADR-0067）：每次弹出抬顶容器——toast 永远盖过最新打开的 overlay
  */
 import { tryGetSettings } from './settings-provider';
+import { t } from '../i18n/strings';
 
 import { markOwned } from './scope';
 
@@ -155,7 +156,7 @@ export function notifyUndo(
   return notify(msg, {
     type: (opts && opts.type) || 'delete',
     duration: opts && opts.duration !== undefined ? opts.duration : UNDO_DURATION_MS,
-    action: { label: '撤销', onClick: onUndo },
+    action: { label: t('common.undo'), onClick: onUndo },
   });
 }
 
@@ -165,7 +166,10 @@ export function notifyUndo(
  */
 export function notifySaveError(err: unknown, what?: string): void {
   const msg = err instanceof Error ? err.message : String(err);
-  notify(what ? `保存失败（${what}）：${msg}` : `保存失败：${msg}`, { type: 'error' });
+  const body = what
+    ? t('notice.saveFailed', { what, msg })
+    : t('notice.saveFailedPlain', { msg });
+  notify(body, { type: 'error' });
 }
 
 /**
@@ -180,9 +184,9 @@ export function notifyActionError(
   opts?: { onRetry?: () => void }
 ): void {
   const msg = err instanceof Error ? err.message : String(err);
-  notify(`${action}失败：${msg}，请重试`, {
+  notify(t('notice.actionFailed', { action, msg }), {
     type: 'error',
-    action: opts?.onRetry ? { label: '重试', onClick: opts.onRetry } : undefined,
+    action: opts?.onRetry ? { label: t('common.retry'), onClick: opts.onRetry } : undefined,
   });
 }
 

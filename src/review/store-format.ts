@@ -160,15 +160,22 @@ export function serializeReviewItems(items: readonly unknown[]): ReviewRecord[] 
 export function stampChangedItems(next: readonly unknown[], disk: readonly unknown[], now: Date): ReviewRecord[] {
   const iso = now.toISOString();
   const diskByKey = new Map<string, unknown>();
+  /* 盘上每条目的指纹一趟算好缓存：原来比对时重复算 old 的指纹，大库落盘白跑一遍序列化 */
+  const diskFp = new Map<string, string>();
   for (const it of disk) {
     const k = itemKey(it);
-    if (k && !diskByKey.has(k)) diskByKey.set(k, it);
+    if (k && !diskByKey.has(k)) {
+      diskByKey.set(k, it);
+      diskFp.set(k, contentFingerprint(it));
+    }
   }
   return next.map((item) => {
     const r = asRecord(item);
-    const old = diskByKey.get(itemKey(item));
+    const k = itemKey(item);
+    const old = diskByKey.get(k);
     if (!old) return { ...r, updatedAt: iso };
-    if (contentFingerprint(old) !== contentFingerprint(item)) return { ...r, updatedAt: iso };
+    /* 本条目的指纹也只算一次，与缓存的盘上指纹比对 */
+    if (diskFp.get(k) !== contentFingerprint(item)) return { ...r, updatedAt: iso };
     return { ...r, updatedAt: r.updatedAt || asRecord(old).updatedAt };
   });
 }
@@ -223,6 +230,12 @@ export function mergeReviewItems(
   const localMap = index(local);
   const remoteMap = index(remote);
 
+  /* 两边每条目的指纹一趟算好缓存：合并循环里复用，不再逐条重复序列化整份内容 */
+  const fpOf = (m: Map<string, unknown>, key: string): string => {
+    const it = m.get(key);
+    return it === undefined ? '' : contentFingerprint(it);
+  };
+
   /* 墓碑既可能按 id 记，也可能按 filePath 记（回收站存的是路径）——
      两边都要查，否则「删掉的条目」与「另一台设备的副本」永远碰不上面。 */
   const deletedAt = (key: string, item: unknown): number | undefined => {
@@ -273,8 +286,8 @@ export function mergeReviewItems(
       if (!buriedL) out.push(asRecord(l));
       continue;
     }
-    const fpL = contentFingerprint(l);
-    const fpR = contentFingerprint(r);
+    const fpL = fpOf(localMap, key);
+    const fpR = fpOf(remoteMap, key);
     if (fpL === fpR) {
       out.push(asRecord(updatedMs(r) > updatedMs(l) ? r : l));
       continue;

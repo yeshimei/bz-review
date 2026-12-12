@@ -242,7 +242,9 @@ body.theme-light [data-bzrv] {
   /* 文字 */
   --bzrv-text-1: #e8e8ec;
   --bzrv-text-2: #9a9aa5;
-  --bzrv-text-3: #5f5f6b;
+  /* 三级：卡面（surface-3 #26262f）上 4.69:1、surface-2 #1e1e26 上 5.17:1，过 4.5 可读线；
+     仍比 text-2（5.38:1）淡一档，不抬成二级文字 */
+  --bzrv-text-3: #8f8f9a;
   --bzrv-text-invert: #141418;
 
   /* 强调色（默认 auto：跟随 Obsidian，读不到回退铜金暗色） */
@@ -300,7 +302,9 @@ body.theme-light [data-bzrv] {
 
   --bzrv-text-1: #1c1c21;
   --bzrv-text-2: #5c5c66;
-  --bzrv-text-3: #9a9aa5;
+  /* 三级：白底 5.20:1、surface-0 #f2f2f4 上 4.65:1，过 4.5 可读线；
+     仍比 text-2（6.61:1）淡一档，不抬成二级文字 */
+  --bzrv-text-3: #6c6c75;
   --bzrv-text-invert: #ffffff;
 
   /* 强调色（默认 auto：跟随 Obsidian，读不到回退铜金亮色） */

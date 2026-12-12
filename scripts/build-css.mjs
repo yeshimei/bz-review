@@ -87,6 +87,63 @@ export function findStrayCommentClose(css) {
   return hits;
 }
 
+/**
+ * 压缩聚合产物：去注释、折叠空白。
+ *
+ * 为什么要压：根 styles.css 每个库启动都要整份读入解析，源文件里近千行注释与空行
+ * 对浏览器毫无用处（原始产物 800KB+ / 15,000 多行）。这里只做安全的那一半——
+ * 不重写选择器、不合并规则、不动数值；字符串字面量原样搬运（content 里的连续空格
+ * 不能被折叠），calc() 这类函数里运算符两侧的空格照样保留（`100% - 13px` 去掉空格
+ * 就是非法值）。
+ */
+export function minifyCss(css) {
+  const punct = new Set(["{", "}", ";", ",", ">"]);
+  let out = "";
+  let i = 0;
+  const n = css.length;
+  while (i < n) {
+    const c = css[i];
+    // 注释整段丢弃
+    if (c === "/" && css[i + 1] === "*") {
+      const end = css.indexOf("*/", i + 2);
+      i = end === -1 ? n : end + 2;
+      continue;
+    }
+    // 字符串：连引号带内容原样搬运，处理转义
+    if (c === '"' || c === "'") {
+      let j = i + 1;
+      let s = c;
+      while (j < n) {
+        const d = css[j];
+        s += d;
+        if (d === "\\") {
+          s += css[j + 1] ?? "";
+          j += 2;
+          continue;
+        }
+        j += 1;
+        if (d === c) break;
+      }
+      out += s;
+      i = j;
+      continue;
+    }
+    // 空白：折叠成一个空格；紧贴标点则整段丢弃
+    if (/\s/.test(c)) {
+      let j = i;
+      while (j < n && /\s/.test(css[j])) j += 1;
+      const prev = out[out.length - 1] ?? "";
+      const next = css[j] ?? "";
+      if (prev && !punct.has(prev) && !punct.has(next)) out += " ";
+      i = j;
+      continue;
+    }
+    out += c;
+    i += 1;
+  }
+  return out.trim();
+}
+
 export function buildStyles() {
   const parts = [HEADER];
   for (const rel of SOURCES) {
@@ -115,11 +172,14 @@ export function buildStyles() {
     );
   }
 
-  fs.writeFileSync(path.join(ROOT, "styles.css"), css, "utf8");
+  // 压缩：见 minifyCss 的说明。压缩后的产物只保留一行来源说明，便于排障时确认版本。
+  const min = `/* bz review · 构建聚合产物，请勿手改；源文件见 src/ ，重新生成 npm run build */\n${minifyCss(css)}`;
+
+  fs.writeFileSync(path.join(ROOT, "styles.css"), min, "utf8");
   if (fs.existsSync(PLUGIN_DIR)) {
     fs.copyFileSync(path.join(ROOT, "styles.css"), path.join(PLUGIN_DIR, "styles.css"));
   }
-  return css.length;
+  return min.length;
 }
 
 export function watchStyles(onChange) {

@@ -49,10 +49,11 @@ import { ReviewDataManager } from './data';
 import { cardTitleOf } from './card-title';
 import {
   queueViewHtml, queueCardsHtml, reviewBarHtml, trashPageHtml,
-  booksViewHtml, bookGroupsHtml, sortBookSummaries, managerViewHtml, panelHeadHtml, panelHeadBtnsHtml, panelActIsOn,
+  booksViewHtml, bookGroupsHtml, sortBookSummaries, managerViewHtml, managerOrderedCards, managerGroupedSegments, managerCardsHtml, managerRowsHtml, panelHeadHtml, panelHeadBtnsHtml, panelActIsOn,
   sortColumn,
   type PanelHeadAct,
   type QueueViewCtx,
+  type ManagerViewCtx,
   isPlayable as isPlayableRender,
 } from './render';
 import { confirmPostponePlan, confirmRemovePlan } from './confirm-flows';
@@ -95,7 +96,7 @@ import { clozeToRanges } from './cloze-edit';
 import { guardNativeMenuEscape, openManagerDrawer, openManagerRowMenu, type ManagerMenuAction } from './manager-interactions';
 import { getCardQuiz } from './card-quiz-store';
 import { isCardItem, type ReviewCard } from './data';
-import { QUEUE_BATCH, BOOK_GROUP_BATCH } from './list-window';
+import { QUEUE_BATCH, BOOK_GROUP_BATCH, MANAGER_BATCH } from './list-window';
 import type { QuizQuestion } from './quiz-core/manager';
 import type { QuizMasterUI } from './quiz-core/session';
 
@@ -134,6 +135,16 @@ function setMarkup(el: HTMLElement, html: string): void {
 function appendMarkup(el: HTMLElement, html: string): void {
   const doc = new DOMParser().parseFromString(html, 'text/html');
   el.append(...Array.from(doc.body.childNodes, (n) => document.importNode(n, true)));
+}
+
+/** 分组容器里的组段：牌组名 → 组段元素，续画按牌组查表用 */
+function indexManagerSections(host: HTMLElement): Map<string, HTMLElement> {
+  const map = new Map<string, HTMLElement>();
+  host.querySelectorAll<HTMLElement>('.bzrv-mgr-grp').forEach((s) => {
+    const deck = s.dataset.group;
+    if (deck) map.set(deck, s);
+  });
+  return map;
 }
 
 /**
@@ -256,6 +267,8 @@ export class UIManager {
   private sprint: SprintSession | null = null;
   /** 划线卡复习会话（与 sprint 互斥：两者都占用内容区） */
   private cardSession: CardSession | null = null;
+  /** 卡片会话手动退出留下的本轮断点（剩余队列 + 下标）；整轮走完清空，重开面板接着继续 */
+  private cardRoundResume: { index: number; queue: ReviewItem[] } | null = null;
   /** 冲刺入口 in-flight 防抖（双击/并发触发只放行一次，防双开会话双倍 AI 调用） */
   private sprintStarting = false;
   /** 卡片会话建立中的 in-flight 防抖（C7：多个 await 后才建会话，双击/命令并发会交错建两个） */
@@ -540,12 +553,14 @@ export class UIManager {
     });
   }
 
-  /** ESC 退出卡片会话：回队列（与 CardSession 自己的 ESC 同语义，不接下一批） */
+  /** ESC 退出卡片会话：回队列（与 CardSession 自己的 ESC 同语义，不接下一批）；断点保留到下次接着走 */
   private exitCardSession(): void {
     const session = this.cardSession;
     if (!session) return;
     this.cardSession = null;
+    const state = session.leaveState();
     session.destroy();
+    this.cardRoundResume = state && state.index < state.queue.length ? state : null;
     void this.showQueue();
   }
 
@@ -1098,7 +1113,7 @@ export class UIManager {
     wrap.className = 'bzrv-mgr-page';
     const facets = collectFacets(items);
     const now = Date.now();
-    setMarkup(wrap, managerViewHtml(items, {
+    const ctx: ManagerViewCtx = {
       now,
       filter: this.mgrFilter,
       decks: facets.decks,
@@ -1108,7 +1123,10 @@ export class UIManager {
       expanded: [...this.mgrExpanded],
       bulk: this.mgrBulk,
       selected: [...this.mgrSelected],
-    }));
+      /* 首屏只画一批，剩下靠哨兵续画：大库几千张不一次性堵渲染 */
+      renderFirst: MANAGER_BATCH,
+    };
+    setMarkup(wrap, managerViewHtml(items, ctx));
     body.appendChild(wrap);
     mountIcons(wrap);
     if (this.mgrKeepFocus) {
@@ -1120,6 +1138,51 @@ export class UIManager {
       this.mgrKeepFocus = false;
     }
     this.bindManagerEvents(wrap, items);
+    this.attachManagerAutoList(wrap, items, ctx);
+  }
+
+  /** 管理器长列表续画：照队列/书单做法，哨兵进视口后按批追加到卡片墙或分组行 */
+  private attachManagerAutoList(wrap: HTMLElement, items: ReviewItem[], ctx: ManagerViewCtx): void {
+    const sentinel = wrap.querySelector<HTMLElement>('[data-mgr-sentinel]');
+    if (!sentinel) return;
+    const isCards = this.mgrLayout === 'cards';
+    const cardsHost = wrap.querySelector<HTMLElement>('.bzrv-mgr-cards');
+    const groupsHost = wrap.querySelector<HTMLElement>('.bzrv-mgr-groups');
+    const host = isCards ? cardsHost : groupsHost;
+    if (!host) return;
+    /* 续画条目与首屏同一口径：卡片布局按排序后的整表，分组布局按「牌组段 → 组内排序」
+       摊平（牌组顺序与组内顺序都取首屏那套，切换按名/按次数时不会串位） */
+    const visible = isCards
+      ? managerOrderedCards(items, ctx)
+      : managerGroupedSegments(items, ctx).flatMap((seg) => seg.rows);
+    if (visible.length <= MANAGER_BATCH) return;
+    const rowCtx = { now: ctx.now, selected: ctx.selected ?? [] };
+    /* 分组容器里的组段一次性建好索引，续画按牌组查表，不再逐行扫全部组段 */
+    let sections: Map<string, HTMLElement> | null = null;
+    this.autoLists.push(
+      new AutoList<ReviewItem>({
+        host,
+        sentinel,
+        items: visible,
+        start: MANAGER_BATCH,
+        batch: MANAGER_BATCH,
+        render: (slice) => {
+          if (isCards && cardsHost) {
+            appendMarkup(cardsHost, managerCardsHtml(slice, rowCtx));
+          } else if (groupsHost) {
+            sections ??= indexManagerSections(groupsHost);
+            /* 分组布局：续画行按牌组归到已有组段；组段尚未建出来时挂到组容器末尾 */
+            for (const it of slice) {
+              const deck = deckOf(it) || t('deck.ungrouped');
+              const rowsHost = sections.get(deck)?.querySelector<HTMLElement>('.bzrv-mgr-grp-rows');
+              if (rowsHost) appendMarkup(rowsHost, managerRowsHtml([it], rowCtx));
+              else appendMarkup(groupsHost, managerRowsHtml([it], rowCtx));
+            }
+          }
+          mountIcons(wrap);
+        },
+      }),
+    );
   }
 
   /** 管理器事件：搜索 / 总览筛选 / chips / 排序 / 分组 / 批量 / 行详情。 */
@@ -2214,8 +2277,15 @@ export class UIManager {
     const active = this.sprint;
     this.sprint = null;
     active?.destroy();
-    this.cardSession?.destroy();
+    const card = this.cardSession;
     this.cardSession = null;
+    if (card) {
+      /* 活动会话被切回队列按手动退出处理：保留本轮断点，不接下一批；
+         没有活动会话时不覆盖既有断点（退出回调已存过） */
+      const state = card.leaveState();
+      card.destroy();
+      this.cardRoundResume = state && state.index < state.queue.length ? state : null;
+    }
     await this.refreshPanel();
   }
 
@@ -2652,20 +2722,40 @@ export class UIManager {
    */
   async startCardRound(queue: ReviewItem[], onDone?: () => void): Promise<void> {
     const container = this.entriesContainer;
-    if (!container || !queue.length) return;
+    if (!container) return;
     /* C7：in-flight 防抖——本方法在多个 await 之后才建立会话，双击 / 命令并发
        会交错建出两个 CardSession（双份键盘监听、后一个把前一个的 host 清空）。 */
     if (this.cardRoundStarting) return;
     this.cardRoundStarting = true;
     try {
-      await this.buildCardRound(container, queue, onDone);
+      /* 接上上次手动退出的断点：剩余队列按最新数据重建，从留下的下标继续 */
+      const resume = await this.resumeCardQueue();
+      await this.buildCardRound(container, resume?.queue ?? queue, onDone, resume?.index ?? 0);
     } finally {
       this.cardRoundStarting = false;
     }
   }
 
+  /** 取走上次手动退出留下的断点：按路径从最新数据换回条目，缺卡丢掉；无断点返回 null */
+  private async resumeCardQueue(): Promise<{ queue: ReviewItem[]; index: number } | null> {
+    const bp = this.cardRoundResume;
+    if (!bp) return null;
+    this.cardRoundResume = null;
+    const fresh = (await this.dataManager?.loadItems()) ?? [];
+    const byPath = new Map(fresh.map((i) => [i.filePath, i]));
+    const queue = bp.queue.map((i) => byPath.get(i.filePath)).filter((i): i is ReviewItem => !!i);
+    if (!queue.length) return null;
+    const index = Math.min(Math.max(0, bp.index), queue.length - 1);
+    return { queue, index };
+  }
+
   /** startCardRound 的实际建会话流程（in-flight 旗标只在入口层管） */
-  private async buildCardRound(container: HTMLElement, queue: ReviewItem[], onDone?: () => void): Promise<void> {
+  private async buildCardRound(
+    container: HTMLElement,
+    queue: ReviewItem[],
+    onDone?: () => void,
+    startIndex = 0,
+  ): Promise<void> {
     /* 「开卡前先看一眼」开关与二次确认已删除（2026-11-20 用户拍板）：点开卡片直接进会话。 */
     const prevSprint = this.sprint;
     this.sprint = null;
@@ -2684,6 +2774,7 @@ export class UIManager {
       app: this.app,
       host: container,
       queue,
+      startIndex,
       mode,
       /* 划线卡做题的题量跟「复习时显示的题目」走：全部 = 整库全出，一半 = 取一半；
          旧的「每轮抽题比例」只兼容老数据，不再参与（2026-12-12 用户反馈）。 */
@@ -2730,10 +2821,12 @@ export class UIManager {
         if (ok) await refreshCard(item);
         return ok;
       },
-      onExit: (completed) => {
+      onExit: (completed, state) => {
         /* C7：只清自己那一份引用——旧会话的 onExit 晚到不能把新会话的引用置 null */
         if (this.cardSession !== session) return;
         this.cardSession = null;
+        /* 整轮走完清断点；中途退出保留剩余队列与下标，重开面板接着继续 */
+        this.cardRoundResume = completed ? null : state && state.index < state.queue.length ? state : null;
         void this.showQueue();
         /* 中途 ESC 退出不接下一批——用户明显是想停下 */
         if (completed) onDone?.();

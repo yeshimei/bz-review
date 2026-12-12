@@ -4,9 +4,12 @@
  * 为什么要有：复习数据只有一份 JSON，一次误合并、一次同步冲突就能把几个月的历史
  * 抹平。留一份「写之前长什么样」比任何事后追查都管用。
  *
- * 命名统一用 UTC，理由和坏档留档一样：文件名就是排序键，换台机器、换个时区
- * 不能变出两份「同一天」的快照。
+ * 文件名里的时间戳仍是 UTC：文件名就是排序键，换台机器、换个时区
+ * 不能变出两份「同一天」的快照。但「今天是否已经留过一份」的日键按**本地日历日**
+ * 判（旧 UTC 口径在国内凌晨 0–8 点会把当天第二份误判成同一天跳过），本地日期键
+ * 复用 core/ui/str 的 localDayKey。
  */
+import { localDayKey } from '../core/ui/str';
 
 /** 保留天数（多备份模式下由份数上限兜底，天数仍作粗筛） */
 export const SNAPSHOT_KEEP_DAYS = 7;
@@ -29,7 +32,7 @@ export function snapshotName(d: Date): string {
   return `review.${snapshotDay(d)}-${pad(d.getUTCHours())}${pad(d.getUTCMinutes())}${pad(d.getUTCSeconds())}.json`;
 }
 
-/** 日期段：20261115（判断「今天已经留过」用） */
+/** 文件名日期段：20261115（UTC 排序键；当天是否已留快照走 hasLocalSnapshot 的本地日键） */
 export function snapshotDay(d: Date): string {
   return `${d.getUTCFullYear()}${pad(d.getUTCMonth() + 1)}${pad(d.getUTCDate())}`;
 }
@@ -50,6 +53,19 @@ function dateOfStamp(stamp: string): Date | null {
   const [, y, mo, d, h, mi, s] = m;
   const t = Date.UTC(Number(y), Number(mo) - 1, Number(d), Number(h), Number(mi), Number(s));
   return Number.isFinite(t) ? new Date(t) : null;
+}
+
+/**
+ * 本地自然日去重判断：已有快照里有没有与 now 同一天（本地日历日）的一份。
+ * 文件名戳是 UTC 编码，先还原成瞬间再换算本地日比对；复用 localDayKey 单源。
+ * 同一本地自然日内只留一份，跨本地日必留新的一份。
+ */
+export function hasLocalSnapshot(names: readonly string[], now: Date): boolean {
+  const today = localDayKey(now);
+  return names.some((n) => {
+    const d = dateOfStamp(snapshotStamp(n) ?? '');
+    return !!d && localDayKey(d.getTime()) === today;
+  });
 }
 
 /** 该清理哪些：只清认得出来、而且真过期的；不认识的宁可不动 */

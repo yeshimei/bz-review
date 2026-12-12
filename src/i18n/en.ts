@@ -17,6 +17,8 @@ export const EN: Record<MsgKey, string> = {
   'common.untitled': 'Untitled',
   'common.close': 'Close',
   'common.loading': 'Loading…',
+  'common.undo': 'Undo',
+  'common.retry': 'Retry',
 
   /* ── Entry points ───────────────────────────────────────── */
   'ribbon.review': 'Review',
@@ -68,6 +70,20 @@ export const EN: Record<MsgKey, string> = {
   'notice.exportBookReport.done': 'Book report exported: {path}',
   'notice.exportBookReport.empty': 'No review data yet. Add items and finish one review first.',
   'notice.exportBookReport.action': 'export the book report',
+
+  /* ── Notices: save / action fallback ──────────────────────── */
+  'notice.saveFailed': 'Could not save ({what}): {msg}',
+  'notice.saveFailedPlain': 'Could not save: {msg}',
+  'notice.actionFailed': 'Could not {action}: {msg}. Please try again.',
+
+  /* ── Folder picker ───────────────────────────────────────── */
+  'folderPick.title': 'Choose folder',
+  'folderPick.rootLabel': '(Vault root)',
+  'folderPick.current': '(current)',
+  'folderPick.selected': '(selected)',
+  'folderPick.placeholderSingle': 'Search folders…',
+  'folderPick.placeholderMulti': 'Search folders… Pick several, press Esc when done',
+  'folderPick.placeholderMultiPicked': 'Search folders… {count} selected, press Esc when done',
 
   /* ── License ────────────────────────────────────────────── */
   'notice.license.invalid': 'Invalid or expired code. Your previous code was kept.',
@@ -955,6 +971,11 @@ export const EN: Record<MsgKey, string> = {
   'backup.kindManual': 'Manual backup',
   'backup.countItems': '{n} items',
   'backup.countUnknown': 'Item count unavailable',
+  'backup.errNoData': 'No review data found in this file',
+  'backup.errForeignPlugin': 'This backup was not exported from the review plan',
+  'backup.errReadFile': 'Could not read this file: {path}',
+  'backup.errNotJson': 'This is not a JSON backup file',
+  'backup.restoredN': 'Restored {n} items (the previous data was snapshotted first)',
   'backup.hint': 'Pick one and press "Restore here". The current data is snapshotted first, so a wrong restore can be undone.',
   'backup.empty': 'No backups or snapshots yet. Press "Back up now" below to create one.',
   'backup.delete': 'Delete',
@@ -1130,6 +1151,7 @@ export const EN: Record<MsgKey, string> = {
   'ai.error.cancelled': 'Request cancelled',
   'ai.error.timeout': 'AI request timed out ({n}s without a response)',
   'ai.error.noContent': 'API {status}: the response has no content',
+  'ai.error.unparsable': 'API {status}: the service returned something we could not parse (not valid JSON)',
   'ai.error.emptyImage': 'Image content is empty',
   'ai.error.imageTooLarge': 'Image too large ({size} MiB); the limit is {max} MiB',
   'ai.error.requestFailed': 'AI request failed: {error} (fallback: {fallback})',
@@ -1161,6 +1183,12 @@ export const EN: Record<MsgKey, string> = {
   'ai.error.listUnsupported': '{label} does not support the model list endpoint (404)',
   'ai.error.noEndpoint': 'No API endpoint: Settings \u2192 AI \u2192 LLM \u2192 Custom API endpoint',
   'ai.dims': '{n} dimensions',
+
+  /* ── Speech (local TTS service) ─────────────────────────── */
+  'tts.errNoUrl': 'No speech service URL yet — set your local TTS service in settings.',
+  'tts.errTimeout': 'The speech service did not respond within {sec}s. Check the local service and try again.',
+  'tts.errStatus': 'The speech service returned {status} ({kind}). Check the service URL and voice in settings.',
+  'tts.errEmpty': 'The speech service returned no audio. Try another voice or retry.',
 
   /* ── Data layer: migration / entitlement / license ─────── */
   'mig.noBzData': 'No bz review data found (CONFIG/STORAGE/review.json), nothing to import.',

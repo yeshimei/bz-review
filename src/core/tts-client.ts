@@ -11,6 +11,8 @@
  * 纯函数与网络请求分开：单测只碰纯层，动态 import('obsidian') 避免 node 环境解析失败。
  */
 
+import { t } from '../i18n/strings';
+
 export interface TtsConfig {
   /** 本地服务地址，如 http://127.0.0.1:5000 */
   url: string;
@@ -118,24 +120,41 @@ export interface Synthesized {
 /** 真网络请求：只在这里动态引入 obsidian，保证纯层能在 node 单测里跑 */
 export async function synthesizeSpeech(text: string, cfg: TtsConfig): Promise<Synthesized> {
   const url = speechEndpoint(cfg.url);
-  if (!url) throw new Error('还没配置朗读服务地址，先在设置里填本地 TTS 服务。');
+  if (!url) throw new Error(t('tts.errNoUrl'));
   const { requestUrl } = await import('obsidian');
   const headers: Record<string, string> = { 'Content-Type': 'application/json' };
   const key = String(cfg.apiKey ?? '').trim();
   if (key) headers.Authorization = `Bearer ${key}`;
-  const resp = await requestUrl({
-    url,
-    method: 'POST',
-    headers,
-    body: JSON.stringify(speechBody(text, cfg)),
-    throw: false,
+
+  /* requestUrl 没有 AbortSignal：用超时竞速兜底，服务挂住不再永久转圈。
+     超时抛可读错误；调用方（CardAudio）在 finally 复位 loading，不会卡在准备中态。 */
+  let timer: number | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = window.setTimeout(
+      () => reject(new Error(t('tts.errTimeout', { sec: TTS_LOCAL_TIMEOUT_MS / 1000 }))),
+      TTS_LOCAL_TIMEOUT_MS,
+    );
   });
-  const r = resp as { status?: number; arrayBuffer?: ArrayBuffer };
-  const status = Number(r.status ?? 0);
-  if (status < 200 || status >= 300) {
-    throw new Error(`朗读服务返回 ${status}（${ttsErrorKind(status)}），请检查设置里的服务地址与音色。`);
+  try {
+    const resp = await Promise.race([
+      requestUrl({
+        url,
+        method: 'POST',
+        headers,
+        body: JSON.stringify(speechBody(text, cfg)),
+        throw: false,
+      }),
+      timeout,
+    ]);
+    const r = resp as { status?: number; arrayBuffer?: ArrayBuffer };
+    const status = Number(r.status ?? 0);
+    if (status < 200 || status >= 300) {
+      throw new Error(t('tts.errStatus', { status, kind: ttsErrorKind(status) }));
+    }
+    const buf = r.arrayBuffer;
+    if (!buf || buf.byteLength === 0) throw new Error(t('tts.errEmpty'));
+    return { buf, mime: ttsMimeOf(cfg.format) };
+  } finally {
+    if (timer !== undefined) window.clearTimeout(timer);
   }
-  const buf = r.arrayBuffer;
-  if (!buf || buf.byteLength === 0) throw new Error('朗读服务没有返回音频，换个音色或重试。');
-  return { buf, mime: ttsMimeOf(cfg.format) };
 }

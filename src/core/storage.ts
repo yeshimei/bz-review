@@ -51,6 +51,10 @@ export interface StorageApp {
       read(normalizedPath: string): Promise<string>;
       write(normalizedPath: string, data: string, options?: unknown): Promise<void>;
       stat(normalizedPath: string): Promise<{ mtime: number; ctime: number; size: number } | null>;
+      /* 原子替换：先写同目录临时文件再 rename 盖掉正式档；旧适配器可能没有，缺省回退直写 */
+      rename?(oldPath: string, newPath: string): Promise<void>;
+      /* 清理写坏的临时文件（清理失败不阻塞主流程） */
+      remove?(normalizedPath: string): Promise<void>;
     };
     getAbstractFileByPath(path: string): TAbstractFile | null;
     create(path: string, data: string): Promise<unknown>;
@@ -427,6 +431,36 @@ export function jsonFileStore<T>(filePath: string, opts: JsonFileStoreOptions<T>
     }
   }
 
+  /**
+   * 原子写盘：先写同目录临时文件，再 rename 替换正式档。
+   *
+   * 直接覆盖原文件时写到一半崩溃（掉电 / 杀进程 / 占锁）会留下半截 JSON，
+   * 下次被 read 当坏档清空。临时文件 + 改名让正式档要么是旧版、要么是新版，
+   * 不露出中间态；rename 不可用或失败时回退原来的 modify 写法并照旧留档。
+   */
+  async function writeAtomic(app: StorageApp, c: string, fallback: () => Promise<void>): Promise<void> {
+    const adapter = app.vault.adapter;
+    if (typeof adapter.rename !== 'function') {
+      await fallback();
+      return;
+    }
+    /* 根目录下的文件没有路径段，此时 dir 为空串，临时名不能再拼前导斜杠 */
+    const slash = filePath.lastIndexOf('/');
+    const dir = slash > 0 ? filePath.slice(0, slash) : '';
+    const base = baseNameOf(filePath);
+    /* 临时文件名带点前缀与随机后缀，与正式数据文件区分开，不会被索引/扫描误认成数据 */
+    const tempName = `.${base}.tmp-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+    const temp = dir ? `${dir}/${tempName}` : tempName;
+    try {
+      await adapter.write(temp, c);
+      await adapter.rename(temp, filePath);
+    } catch {
+      /* 临时文件残留要清掉；清理失败不阻塞回退原写法 */
+      try { await adapter.remove?.(temp); } catch { /* 清理失败忽略 */ }
+      await fallback();
+    }
+  }
+
   /** 原文 → 解析（损坏走留档重建），read 的索引/盘上两种读法共用 */
   async function parseRaw(app: StorageApp, raw: string): Promise<T> {
     try {
@@ -456,6 +490,16 @@ export function jsonFileStore<T>(filePath: string, opts: JsonFileStoreOptions<T>
     async write(data) {
       const app = resolveApp();
       const c = serialize(data);
+      /** adapter 直写的失败兜底：与 modifyWithBackup 同款先留档再照抛原错误 */
+      const adapterWriteWithBackup = async (): Promise<void> => {
+        try {
+          await app.vault.adapter.write(filePath, c);
+        } catch (e) {
+          const backupPath = await backupOriginal(app, filePath);
+          if (backupPath) notifyBackup(filePath, backupPath, '写入失败');
+          throw e;
+        }
+      };
       let f = app.vault.getAbstractFileByPath(filePath);
       if (!f && (await diskPathExists(app, filePath))) {
         // 索引看不见但盘上有（点前缀数据目录 / 启动扫描窗口）→ 直接按 modify 语义 adapter 直写。
@@ -466,14 +510,8 @@ export function jsonFileStore<T>(filePath: string, opts: JsonFileStoreOptions<T>
             if ((await readFromDisk(app, filePath)) === c) return;
           } catch { /* 读盘失败照常写 */ }
         }
-        try {
-          await app.vault.adapter.write(filePath, c);
-          return;
-        } catch (e) {
-          const backupPath = await backupOriginal(app, filePath);
-          if (backupPath) notifyBackup(filePath, backupPath, '写入失败');
-          throw e;
-        }
+        await writeAtomic(app, c, adapterWriteWithBackup);
+        return;
       }
       if (f) {
         // 写前比对（Syncthing 止血）：读盘内容与将写内容一致 → 跳过写，避免无谓的 mtime 刷新
@@ -483,40 +521,28 @@ export function jsonFileStore<T>(filePath: string, opts: JsonFileStoreOptions<T>
             if (cur === c) return;
           } catch { /* 读盘失败照常写 */ }
         }
-        await modifyWithBackup(app, f, c);
+        await writeAtomic(app, c, () => modifyWithBackup(app, f, c));
         return;
       }
-      const created = await createIfMissing(app, c);
-      if (created) return;
-      // 并发降级（P1-31）：read 首建空文件抢先 → 对最新句柄 modify，数据不丢。
-      // 极低概率下文件仍不存在（目录权限/瞬时消失）→ 重试 create 一次；仍失败抛出，
-      // 由调用方捕获提示（避免静默丢写入——P2-3）
-      let cur = app.vault.getAbstractFileByPath(filePath);
-      if (!cur && (await diskPathExists(app, filePath))) {
-        // 索引滞后（启动扫描未完成）：句柄拿不到但盘上有文件 → adapter 直写（等价 modify），
-        // 否则会掉进下面「重试 create → 竞态降级失败」的假错误。写失败先留档再照抛
-        // （与 modifyWithBackup 同款兜底——P2-3 不静默吞）
-        try {
-          if (opts.writeIfChanged) {
-            try {
-              if ((await readFromDisk(app, filePath)) === c) return;
-            } catch { /* 读盘失败照常写 */ }
-          }
-          await app.vault.adapter.write(filePath, c);
+      /** 首建回退：create 撞并发已存在 → 对最新句柄 modify；仍缺失再重试 create 一次 */
+      const fallbackCreate = async (): Promise<void> => {
+        const created = await createIfMissing(app, c);
+        if (created) return;
+        let cur = app.vault.getAbstractFileByPath(filePath);
+        if (!cur && (await diskPathExists(app, filePath))) {
+          // 索引滞后（启动扫描未完成）：句柄拿不到但盘上有文件 → adapter 直写（等价 modify）
+          await adapterWriteWithBackup();
           return;
-        } catch (e) {
-          const backupPath = await backupOriginal(app, filePath);
-          if (backupPath) notifyBackup(filePath, backupPath, '写入失败');
-          throw e;
         }
-      }
-      if (!cur) {
-        const retried = await createIfMissing(app, c);
-        if (retried) return;
-        cur = app.vault.getAbstractFileByPath(filePath);
-        if (!cur) throw new Error('storage: create 竞态降级失败（' + filePath + '）');
-      }
-      await modifyWithBackup(app, cur, c);
+        if (!cur) {
+          const retried = await createIfMissing(app, c);
+          if (retried) return;
+          cur = app.vault.getAbstractFileByPath(filePath);
+          if (!cur) throw new Error('storage: create 竞态降级失败（' + filePath + '）');
+        }
+        await modifyWithBackup(app, cur, c);
+      };
+      await writeAtomic(app, c, fallbackCreate);
     },
   };
 }

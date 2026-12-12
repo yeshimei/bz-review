@@ -83,7 +83,8 @@ export function openTemplateEditor(
   const dlg = openRichDialog({
     kicker: t('mgd.tpl.kick'),
     title: t('template.title'),
-    sub: `${esc(String(card.displayTitle ?? card.qa?.q ?? card.text ?? '').slice(0, 40))} · ${cardModeLabel(card.mode ?? 'flashcard')} · ${t('mgd.tpl.subTail')}`,
+    // 副标题文本由弹窗壳层统一转义，这里传原始文本，避免同一段被转义两次（& 显示成 &amp;）
+    sub: `${String(card.displayTitle ?? card.qa?.q ?? card.text ?? '').slice(0, 40)} · ${cardModeLabel(card.mode ?? 'flashcard')} · ${t('mgd.tpl.subTail')}`,
     size: 'wide',
     bodyHtml: body,
     hint: t('mgd.tpl.hint'),

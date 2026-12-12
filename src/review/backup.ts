@@ -11,6 +11,7 @@
 import { REVIEW_SCHEMA_VERSION } from './store-format';
 import { stripRuntime } from './store-format';
 import type { ReviewItem } from './data';
+import { t } from '../i18n/strings';
 
 export interface BackupFile {
   plugin: 'bz-review';
@@ -47,17 +48,17 @@ function validBackupItem(it: unknown): it is ReviewItem {
 export function parseBackup(raw: unknown): BackupParse {
   if (Array.isArray(raw)) {
     const items = raw.filter(validBackupItem);
-    return items.length ? { ok: true, items } : { ok: false, error: '文件里没有复习数据' };
+    return items.length ? { ok: true, items } : { ok: false, error: t('backup.errNoData') };
   }
   if (raw && typeof raw === 'object') {
     const obj = raw as { items?: unknown; plugin?: unknown; schema?: unknown };
-    if (obj.plugin && obj.plugin !== 'bz-review') return { ok: false, error: '这不是复习计划导出的备份' };
+    if (obj.plugin && obj.plugin !== 'bz-review') return { ok: false, error: t('backup.errForeignPlugin') };
     if (Array.isArray(obj.items)) {
       const items = obj.items.filter(validBackupItem);
-      return items.length ? { ok: true, items } : { ok: false, error: '文件里没有复习数据' };
+      return items.length ? { ok: true, items } : { ok: false, error: t('backup.errNoData') };
     }
   }
-  return { ok: false, error: '文件里没有复习数据' };
+  return { ok: false, error: t('backup.errNoData') };
 }
 
 function csvCell(v: unknown): string {

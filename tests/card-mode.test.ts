@@ -97,7 +97,7 @@ describe('界面制卡方式：挖空 / 媒体 / 遮挡可选，上下文 / 展�
     expect(CARD_MODE_META.map((m) => m.value)).toEqual([
       'flashcard', 'quiz', 'cloze', 'media', 'occlusion', 'context', 'plain',
     ]);
-    expect(modeMetaOf('cloze').label).toBe('挖空卡（Cloze）');
+    expect(modeMetaOf('cloze').label).toBe('挖空卡');
     expect(modeMetaOf('context').label).toBe('上下文');
     expect(modeMetaOf('plain').label).toBe('展开全文');
   });

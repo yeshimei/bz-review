@@ -6,7 +6,8 @@
  * 恢复是明确的「我要回到那个样子」，不该被 newer-wins 挡住。
  */
 import type { App } from 'obsidian';
-import { diskReadText, jsonFileStore, storageDir } from '../core/storage';
+import { diskReadText, enqueueFileTask, jsonFileStore, storageDir } from '../core/storage';
+import { t } from '../i18n/strings';
 import type { ReviewItem } from './data';
 import { getReviewFilePath, getReviewMetaPath, ReviewDataManager } from './data';
 import { backupFileName, buildBackup, parseBackup, toCsv } from './backup';
@@ -42,7 +43,7 @@ export async function restoreBackupFile(app: App, path: string): Promise<{ ok: b
   try {
     raw = (await app.vault.adapter.read(path));
   } catch {
-    return { ok: false, message: `读不到这个文件：${path}` };
+    return { ok: false, message: t('backup.errReadFile', { path }) };
   }
   let parsedRaw: unknown;
   try {
@@ -50,7 +51,7 @@ export async function restoreBackupFile(app: App, path: string): Promise<{ ok: b
        Unexpected token，用户会以为备份坏了。 */
     parsedRaw = JSON.parse(raw.replace(/^\uFEFF/, ''));
   } catch {
-    return { ok: false, message: '这不是一个 JSON 备份文件' };
+    return { ok: false, message: t('backup.errNotJson') };
   }
   const parsed = parseBackup(parsedRaw);
   if (!parsed.ok) return { ok: false, message: parsed.error };
@@ -61,9 +62,13 @@ export async function restoreBackupFile(app: App, path: string): Promise<{ ok: b
   /* 备份条目已是导出的干净形态，这里只做浅拷贝再落盘；派生字段（isMissing/排期等）
      由下次 loadItems 从数据层补全，恢复阶段不在这里重复构造，避免两份规则漂移。 */
   const items = parsed.items.map((it) => ({ ...it })) as ReviewItem[];
-  await jsonFileStore<unknown>(getReviewFilePath(), { app }).write(serializeReviewItems(items));
-  await jsonFileStore<unknown>(getReviewMetaPath(), { app }).write(reviewMeta(new Date()));
-  return { ok: true, message: `已恢复 ${items.length} 条（恢复前的数据留了一份快照）` };
+  /* 恢复写回与日常评级写入同走 per-path 串行队列：保存进行中恢复也按序落盘，
+     两边不再互相覆盖丢记录。队列不可重入：任务体内不调同路径原语。 */
+  await enqueueFileTask(getReviewFilePath(), async () => {
+    await jsonFileStore<unknown>(getReviewFilePath(), { app }).write(serializeReviewItems(items));
+    await jsonFileStore<unknown>(getReviewMetaPath(), { app }).write(reviewMeta(new Date()));
+  });
+  return { ok: true, message: t('backup.restoredN', { n: items.length }) };
 }
 
 /** 列出备份目录里的文件（恢复弹窗给个候选，省得用户手打路径） */

@@ -10,6 +10,7 @@
  * onChooseItem」，两者同一调用栈——用 setTimeout 延后提交，让 onChooseItem 先落定。
  */
 import { FuzzySuggestModal, TFolder, type App } from 'obsidian';
+import { t } from '../i18n/strings';
 import { folderItemText, folderPickPlaceholder, togglePicked } from './folder-pick-logic';
 import { allocZAbove } from './z-order';
 
@@ -33,7 +34,7 @@ export class FolderPickModal extends FuzzySuggestModal<TFolder> {
     super(app);
     this.mode = opts.mode === 'multi' ? 'multi' : 'single';
     this.picked = [...(opts.selected ?? [])];
-    this.setTitle(opts.title || '选择文件夹');
+    this.setTitle(opts.title || t('folderPick.title'));
     this.refreshPlaceholder();
   }
 

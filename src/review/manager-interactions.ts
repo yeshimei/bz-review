@@ -14,6 +14,7 @@ import { openRichDialog } from './manager-dialog-shell';
 import { cardTitleOf } from './card-title';
 import { displayBookTitle } from './manual-card';
 import { formatLocalDayOf } from './format-date';
+import { retentionPct } from './stats';
 import { t } from '../i18n';
 
 const DAY = 86400000;
@@ -186,7 +187,7 @@ export function openManagerDrawer(opts: {
     </div></div>
     <div class="bzrv-mgr-detail-sec"><h4>${t('drawer.recent')}</h4><div class="bzrv-mgr-detail-hist">${
       hist.length
-        ? hist.map((h) => `<div class="bzrv-mgr-detail-hrow"><time>${esc(dateText(h.timestamp))}</time><span class="bzrv-mgr-detail-rate">${esc(ratingText(h.rating))}</span>${histHasR && h.R != null ? `<em>R ${Math.round(Number(h.R) * 100)}%</em>` : ''}</div>`).join('')
+        ? hist.map((h) => { const rp = retentionPct(h.R); return `<div class="bzrv-mgr-detail-hrow"><time>${esc(dateText(h.timestamp))}</time><span class="bzrv-mgr-detail-rate">${esc(ratingText(h.rating))}</span>${histHasR && rp != null ? `<em>R ${rp}%</em>` : ''}</div>`; }).join('')
         : `<div class="bzrv-mgr-detail-empty">${t('drawer.noHistory')}</div>`
     }</div></div>
     <div class="bzrv-mgr-detail-sec"><h4>${t('drawer.belong')}</h4><div class="bzrv-mgr-detail-tags"><span class="bzrv-mgr-detail-tag is-deck">${esc(deck)}</span>${tags.map((tag) => `<span class="bzrv-mgr-detail-tag">${esc(tag)}</span>`).join('')}</div><div class="bzrv-mgr-detail-source">${esc(card ? t('drawer.source', { source: [card.bookTitle || 'Reader', card.chapterTitle].filter(Boolean).join(' · ') }) : t('drawer.file', { path: item.filePath }))}</div></div>

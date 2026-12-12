@@ -918,6 +918,45 @@ export function managerCardsHtml(
   return items.map((it) => mgrCardHtml(it, { now, selected })).join('');
 }
 
+/** 卡片布局排序后的可见条目：续画顺序与首屏卡片列表一致 */
+export function managerOrderedCards(items: readonly ReviewItem[], ctx: ManagerViewCtx = {}): ReviewItem[] {
+  return mgrSortItems(applyFilter(items, ctx.filter ?? {}), ctx.sort ?? 'due');
+}
+
+/**
+ * 分组布局的可见条目：按牌组名排序的「牌组 + 组内已排序行」段。
+ * 首屏分类列表与 AutoList 续画都取这里，组内顺序与牌组顺序只有一套口径。
+ */
+export function managerGroupedSegments(
+  items: readonly ReviewItem[],
+  ctx: ManagerViewCtx = {},
+): Array<{ deck: string; rows: ReviewItem[] }> {
+  return groupSegments(applyFilter(items, ctx.filter ?? {}), ctx.sort ?? 'due');
+}
+
+/** 已筛过的条目 → 排好序的分组段（首屏与续画共用） */
+function groupSegments(
+  shown: readonly ReviewItem[],
+  sort: 'due' | 'name' | 'reviews',
+): Array<{ deck: string; rows: ReviewItem[] }> {
+  const groups = new Map<string, ReviewItem[]>();
+  for (const it of shown) {
+    const d = deckOf(it) || t('deck.ungrouped');
+    const arr = groups.get(d) ?? [];
+    arr.push(it);
+    groups.set(d, arr);
+  }
+  /* 未归组统一压到末尾：它不是一个真牌组，混在书名中间会打断扫读 */
+  const ungrouped = t('deck.ungrouped');
+  return [...groups.keys()]
+    .sort((a, b) => {
+      if (a === ungrouped) return 1;
+      if (b === ungrouped) return -1;
+      return a.localeCompare(b, localeTag());
+    })
+    .map((deck) => ({ deck, rows: mgrSortItems(groups.get(deck)!, sort) }));
+}
+
 function mgrStatusOptsMgr(): ReadonlyArray<readonly [string, string]> {
   return [
     ['all', t('mgr.statAll')],
@@ -1041,20 +1080,13 @@ export function managerViewHtml(items: readonly ReviewItem[], ctx: ManagerViewCt
       rendered = batch.length;
       list = `<div class="bzrv-mgr-cards">${managerCardsHtml(batch, { now, selected })}</div>`;
     } else {
-      const groups = new Map<string, ReviewItem[]>();
-      for (const it of shown) {
-        const d = deckOf(it) || t('deck.ungrouped');
-        const arr = groups.get(d) ?? [];
-        arr.push(it);
-        groups.set(d, arr);
-      }
-      const orderedDecks = [...groups.keys()].sort((a, b) => a.localeCompare(b, localeTag()));
+      const segments = groupSegments(shown, sort);
+      const orderedDecks = segments.map((s) => s.deck);
       const allOpen = expanded ? orderedDecks.every((d) => expanded.has(d)) : true;
       const sectionHead = `<div class="bzrv-mgr-section-head"><h4>${t('mgr.byCategory')}</h4><span>${t('mgr.deckCount', { n: orderedDecks.length })}</span><span class="bzrv-mgr-sp"></span>${orderedDecks.length > 1 ? `<button class="bzrv-mgr-expandall" data-act="mgr-expand-all" data-expanded="${allOpen ? '1' : '0'}">${allOpen ? t('mgr.collapseAll') : t('mgr.expandAll')}</button>` : ''}</div>`;
       let budget = Number.isFinite(limit) ? Math.max(0, limit) : Number.POSITIVE_INFINITY;
-      const groupHtml = orderedDecks
-        .map((deck) => {
-          const rows = mgrSortItems(groups.get(deck)!, sort);
+      const groupHtml = segments
+        .map(({ deck, rows }) => {
           const isExpanded = expanded ? expanded.has(deck) : true;
           if (!isExpanded) return mgrGroupHtml(deck, rows, false, now, undefined, selected, bulk);
           const showRows = Number.isFinite(budget) ? rows.slice(0, budget) : rows;
