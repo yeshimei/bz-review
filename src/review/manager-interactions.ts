@@ -16,6 +16,7 @@ import { displayBookTitle } from './manual-card';
 import { formatLocalDayOf } from './format-date';
 import { retentionPct } from './stats';
 import { t } from '../i18n';
+import { originOfCard } from './card-origin';
 
 const DAY = 86400000;
 /** 宿主原生菜单挂在 body；管理面板自身 z-index 更高，菜单必须抬到面板之上 */
@@ -136,6 +137,8 @@ export interface ManagerDrawerHandlers {
   onEdit: () => void;
   onRemove: () => void;
   onOpenSource: () => void;
+  /** 打开这张卡的来源（笔记 / 文件 / 书内划线 / 外链） */
+  onOpenOrigin?: () => void;
 }
 
 /**
@@ -162,12 +165,14 @@ export function openManagerDrawer(opts: {
     : item.name;
   const cardTitle = card ? cardTitleOf(card) : item.name;
   const title = cardTitle && cardTitle !== source ? cardTitle : front.slice(0, 60) || item.filePath;
-  const sub = source;
   const back = card
     ? card.qa?.a || String(card.text ?? '') || ''
     : '';
   const comment = card?.comment || '';
   const tags = tagsOf(item);
+  const origin = card ? originOfCard(card) : null;
+  /* 副标题：书名 · 章节；手动卡没有书名，就用出处名（站点 / 文件名），再退到牌组 */
+  const sub = source || origin?.label || deck;
   const hist = (item.reviewHistory || []).slice(-4).reverse();
   const histHasR = hist.some((h) => h.R != null);
   const stability = Number(item.stability);
@@ -190,7 +195,10 @@ export function openManagerDrawer(opts: {
         ? hist.map((h) => { const rp = retentionPct(h.R); return `<div class="bzrv-mgr-detail-hrow"><time>${esc(dateText(h.timestamp))}</time><span class="bzrv-mgr-detail-rate">${esc(ratingText(h.rating))}</span>${histHasR && rp != null ? `<em>R ${rp}%</em>` : ''}</div>`; }).join('')
         : `<div class="bzrv-mgr-detail-empty">${t('drawer.noHistory')}</div>`
     }</div></div>
-    <div class="bzrv-mgr-detail-sec"><h4>${t('drawer.belong')}</h4><div class="bzrv-mgr-detail-tags"><span class="bzrv-mgr-detail-tag is-deck">${esc(deck)}</span>${tags.map((tag) => `<span class="bzrv-mgr-detail-tag">${esc(tag)}</span>`).join('')}</div><div class="bzrv-mgr-detail-source">${esc(card ? t('drawer.source', { source: [card.bookTitle || 'Reader', card.chapterTitle].filter(Boolean).join(' · ') }) : t('drawer.file', { path: item.filePath }))}</div></div>
+    <div class="bzrv-mgr-detail-sec"><h4>${t('drawer.sourceSec')}</h4>${origin
+      ? `<button class="bzrv-mgr-detail-src" type="button" data-drawer-src><span class="bzrv-mgr-detail-srcic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H19a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H6.5A2.5 2.5 0 0 1 4 18.5z"/><path d="M8 7h8M8 11h6"/></svg></span><span class="bzrv-mgr-detail-srcmain">${esc(origin.label)}</span><span class="bzrv-mgr-detail-srcact">${t('drawer.openSource')}</span></button>`
+      : `<div class="bzrv-mgr-detail-source">${esc(card ? t('cs.manualCreated') : t('drawer.file', { path: item.filePath }))}</div>`}</div>
+    <div class="bzrv-mgr-detail-sec"><h4>${t('drawer.belong')}</h4><div class="bzrv-mgr-detail-tags"><span class="bzrv-mgr-detail-tag is-deck">${esc(deck)}</span>${tags.map((tag) => `<span class="bzrv-mgr-detail-tag">${esc(tag)}</span>`).join('')}</div></div>
   </div>`;
 
   let closeDialog = (): void => {};
@@ -206,6 +214,11 @@ export function openManagerDrawer(opts: {
     ],
   });
   closeDialog = dialog.close;
+
+  dialog.body.querySelector<HTMLElement>('[data-drawer-src]')?.addEventListener('click', () => {
+    closeDialog();
+    handlers.onOpenOrigin?.();
+  });
 
   dialog.body.querySelectorAll<HTMLElement>('[data-drawer-pane]').forEach((tab) => {
     tab.addEventListener('click', () => {

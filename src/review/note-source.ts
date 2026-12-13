@@ -43,21 +43,35 @@ export function noteSourceOf(raw: unknown): NoteSource | null {
 /**
  * 这张卡来自哪篇笔记（整篇或选段），不是笔记卡返回 null。
  *
- * 判据只有两个出处：卡上存的 sourceNote.path；或钥匙本身 `note:<path>` /
- * `note:<path>:<from>:<to>`。卡片脱离原文件之后，文件名与路径还能靠它找回来，
- * 「文件丢失」的判断也用这条路径去查库。
+ * 判据三处，按可信度：卡上存的 sourceNote.path；backlink 的
+ * obsidian://open?path=；最后才是钥匙本身 `note:<path>` / `note:<path>:<from>:<to>`。
+ * 第二处是 2026-12-13 补的，且排在钥匙前：编辑卡把来源换成「某标题/块」后会
+ * 清掉旧的字符范围（sourceNote），只留 backlink；钥匙若是合成 key（导入或
+ * 演示数据），按钥匙查会误判「文件缺失」。换来源后 backlink 才是新的真相。
  */
-export function notePathOfCard(card: { key?: string; sourceNote?: { path?: string } } | null | undefined): string | null {
+export function notePathOfCard(card: { key?: string; sourceNote?: { path?: string }; backlink?: string } | null | undefined): string | null {
   if (!card) return null;
   const stored = String(card.sourceNote?.path ?? '').trim();
   if (stored) return stored;
+  const back = String(card.backlink ?? '').trim();
+  if (back.startsWith('obsidian://open')) {
+    try {
+      const url = new URL(back);
+      const path = (url.searchParams.get('path') || url.searchParams.get('file') || '').trim();
+      if (/\.md$/i.test(path)) return path;
+    } catch {
+      /* 坏链接继续看钥匙 */
+    }
+  }
   const key = String(card.key ?? '');
-  if (!key.startsWith(NOTE_KEY_PREFIX)) return null;
-  const rest = key.slice(NOTE_KEY_PREFIX.length);
-  /* 选段钥匙是 path:from:to；末尾两段纯数字时切掉 */
-  const m = /^(.*):\d+:\d+$/.exec(rest);
-  const path = (m ? m[1] : rest).trim();
-  return path || null;
+  if (key.startsWith(NOTE_KEY_PREFIX)) {
+    const rest = key.slice(NOTE_KEY_PREFIX.length);
+    /* 选段钥匙是 path:from:to；末尾两段纯数字时切掉 */
+    const m = /^(.*):\d+:\d+$/.exec(rest);
+    const path = (m ? m[1] : rest).trim();
+    if (path) return path;
+  }
+  return null;
 }
 
 /**

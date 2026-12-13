@@ -91,8 +91,13 @@ export interface ReviewCard {
   frontHint?: string;
   /** 用户当时的想法 */
   comment?: string;
-  /** 出处链接（obsidian:// 协议串）；复习界面 2026-12-02 起不放入口，字段保留 */
+  /** 出处链接（obsidian:// 协议串，或第三方卡片的 http(s) 链接） */
   backlink?: string;
+  /**
+   * 来源的显示名（2026-12-13）：粘贴外链 / 手动挑文件时人给的一行字。
+   * 有书名·章节的卡不用它；没有书名的第三方 / 手动卡靠它显示「来自哪里」。
+   */
+  sourceLabel?: string;
   /**
    * 笔记选段的出处：库里笔记路径 + 加入时的字符范围（review/note-source.ts）。
    * 有它才能把选中那一段重新选中；入口已撤，出处数据保留。

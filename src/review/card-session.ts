@@ -38,6 +38,7 @@ import type { TtsConfig } from '../core/tts-client';
 import { AutoList } from '../core/ui/autolist';
 import { SESSION_QUEUE_BATCH } from './list-window';
 import { ratingName, t } from '../i18n';
+import { openCardOrigin, originOfCard } from './card-origin';
 import { beginNoticeMute } from '../core/notice';
 
 /** 追加受控 HTML：DOMParser 解析后导入节点，不直接写 innerHTML/insertAdjacentHTML。 */
@@ -160,6 +161,8 @@ export interface CardSessionOpts {
   onRate: (item: ReviewItem, rating: Rating) => Promise<void>;
   /** 整轮走完 / 中途退出（completed=true 表示这一轮真的走完了）；state 带剩余队列与当前下标供断点保留 */
   onExit: (completed?: boolean, state?: { index: number; queue: ReviewItem[] } | null) => void;
+  /** 打开来源（由调用方先收起面板再跳，否则笔记会开在面板背后看不见） */
+  onOrigin?: (card: ReviewCard) => void;
   /**
    * 让模型出一道问句当提示面（可选）。
    *
@@ -826,14 +829,22 @@ export class CardSession {
     const queueMore =
       queueStart < rows.length ? `<div class="bzrv-auto-sentinel" data-cs-qsentinel></div>` : '';
 
+    /* 回到原文：只在答案面给入口，未作答不许先跑去看原文 */
+    const origin = originOfCard(item.card);
+    /* 顶栏与侧栏那行「来源」：卡上有出处就用出处的可读名（站点 / 书名·章节 /
+       文件 · 页码），手动卡没有出处才落回「手动创建」。 */
+    const sourceLine = origin?.label ?? (manualCard ? t('cs.manualCreated') : sourceOf(item));
+    const originBtn = this.showRating(item) && origin
+      ? `<button type="button" class="bzrv-btn bzrv-cs-origin" data-act="origin">${t('cs.origin')}<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"/></svg></button>`
+      : '';
     const markup = `
       <div class="bzrv-cs" role="group" data-tone="${meta.tone}"><span class="bzrv-sr-only">${t('cs.highlightReviewSr')}</span>
         <div class="bzrv-cs-top">
           <span class="bzrv-cs-brand">${t('cs.review')}</span>
           ${
-            manualCard
+            manualCard && !origin
               ? `<span class="bzrv-cs-src"><span class="bzrv-q-tag is-kind-card">${t('cs.manualCreated')}</span></span>`
-              : `<span class="bzrv-cs-src">${esc(sourceOf(item))}</span>`
+              : `<span class="bzrv-cs-src">${esc(sourceLine)}</span>`
           }
           <span class="bzrv-cs-stage-label">${esc(stageNum(item))}</span>
           <button type="button" class="bzrv-btn bzrv-cs-exit" data-act="exit"><span class="bzrv-sr-only">${t('cs.exitSr')}</span>${t('cs.exit')}</button>
@@ -845,6 +856,7 @@ export class CardSession {
               <div class="bzrv-cs-card-top">
                 <span class="bzrv-cs-mode"><span class="bzrv-cs-mode-ic">${meta.icon}</span>${esc(meta.label)}</span>
                 <span class="bzrv-cs-sp"></span>
+                ${originBtn}
                 <span class="bzrv-cs-pos">${this.index + 1} / ${total}</span>
               </div>
               <div class="bzrv-cs-body">${this.bodyHtml(item)}</div>
@@ -866,7 +878,7 @@ export class CardSession {
             <div class="bzrv-cs-meta">
               <div><span>${t('cs.metaMode')}</span><b>${esc(meta.label)}</b></div>
               <div><span>${t('cs.metaStage')}</span><b>${esc(stageNum(item))}</b></div>
-              <div><span>${t('cs.metaSource')}</span><b>${esc(sourceOf(item))}</b></div>
+              <div><span>${t('cs.metaSource')}</span><b>${esc(sourceLine)}</b></div>
             </div>
           </aside>
         </div>
@@ -1313,6 +1325,13 @@ export class CardSession {
       this.opts.onExit(false, state);
     });
     host.querySelector('[data-act="postpone"]')?.addEventListener('click', () => this.postponeCurrent());
+    host.querySelector('[data-act="origin"]')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const card = this.current()?.card;
+      if (!card) return;
+      if (this.opts.onOrigin) this.opts.onOrigin(card);
+      else void openCardOrigin(this.opts.app, card);
+    });
     host.querySelector('[data-act="reveal"]')?.addEventListener('click', () => this.reveal());
     host.querySelector('[data-act="check"]')?.addEventListener('click', () => this.submitCloze());
     /* 遮掩：点灰块揭开那一处；「全部揭开」一次掀完 */

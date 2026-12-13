@@ -17,9 +17,10 @@
  *   · 生成期间「返回」禁用，关窗即丢弃在途结果（不写盘、不弹已加入）；
  *   · 点遮罩与 ESC 都不关：只有右上角 ✕ 与底部按钮能结束，防误触丢题面。
  * ============================================================ */
-import { Platform, type App } from 'obsidian';
+import { Platform, TFile, type App } from 'obsidian';
 import { notice } from '../core/notice';
 import { uiModal } from '../core/ui/modal';
+import { mountIcons } from '../core/ui';
 import { confirmDiscard } from '../core/flow-dialog';
 import { getSettings, saveSettings } from '../core/settings-provider';
 import { t } from '../i18n';
@@ -33,6 +34,7 @@ import {
 import { defaultCardMethod } from './card-mode';
 import { generateOneQuizQuestion, QUIZ_OPTIONS_MIN, QUIZ_OPTIONS_MAX } from './card-quiz';
 import { isManualCardKey } from './manual-card';
+import { openCardOrigin, openLinkOf, originOfCard, pdfPageOf } from './card-origin';
 import { ruleCloze } from './cloze';
 import { paraTextLength, textOffsetIn } from './cloze-dom';
 import type { ReviewCard } from './data';
@@ -78,6 +80,7 @@ export interface CardWizardSource {
   aiText?: string;
   comment?: string;
   backlink?: string;
+  sourceLabel?: string;
   sourceNote?: { path: string; from: number; to: number };
 }
 
@@ -117,13 +120,20 @@ export interface CardWizardOptions {
   edit?: CardWizardEdit;
 }
 
+/** 编辑保存时随内容一起交回的来源三件套（清空来源时字段为 undefined） */
+export interface WizardDraftSourcePatch {
+  backlink?: string;
+  sourceLabel?: string;
+  sourceNote?: { path: string; from: number; to: number };
+}
+
 /** 编辑原卡的接线：草稿来自卡上现成内容，保存时整份写回 */
 export interface CardWizardEdit {
   /** 原卡当前方式的题面（已带上创建面板改过的正文 / 想法） */
   draft: WizardDraft;
   /** 换方式时按目标方式生成；同一方式不会被调用 */
   generate(mode: WizardMode): Promise<CardContentDraft | null>;
-  apply(draft: CardContentDraft): Promise<boolean>;
+  apply(draft: CardContentDraft, source?: WizardDraftSourcePatch): Promise<boolean>;
   applied?(): void | Promise<void>;
 }
 
@@ -174,6 +184,15 @@ function sourceTextChars(s: CardWizardSource): number {
   return Array.from(String(body ?? '')).length + Array.from(String(s.comment ?? '')).length;
 }
 
+interface SourceOption {
+  kind: 'file' | 'heading' | 'block' | 'pdf' | 'url';
+  label: string;
+  hint: string;
+  path?: string;
+  subpath?: string;
+  url?: string;
+}
+
 export function openCardWizard(app: App, host: CardWizardHost, opts: CardWizardOptions): void {
   new CardWizard(app, host, opts).open();
 }
@@ -216,6 +235,12 @@ class CardWizard {
   private autos: { destroy: () => void }[] = [];
   private cancelled = false;
   private closed = false;
+  /** 正在改来源的草稿（显示输入框而不是 chip）；点「更换」进来 */
+  private sourceEdit = new Set<string>();
+  private sourcePop: HTMLElement | null = null;
+  private sourcePopFor: HTMLInputElement | null = null;
+  private sourcePopOff: (() => void) | null = null;
+  private sourceActive = 0;
   /** 挖空卡的滚动位置（点词会重画这一屏） */
   private clozeScroll = new Map<string, number>();
   private pickerScroll = new Map<string, number>();
@@ -352,6 +377,7 @@ class CardWizard {
   /* ── 渲染骨架 ─────────────────────────────────────────── */
 
   private render(): void {
+    this.closeSourcePop();
     /* 整屏重画：旧的观察者盯着已经拆掉的节点，先收掉 */
     for (const a of this.autos) a.destroy();
     this.autos = [];
@@ -690,8 +716,286 @@ class CardWizard {
       body.appendChild(this.renderCloze(d));
     }
 
+    if (this.showSourceField(d)) body.appendChild(this.renderSourceField(d));
     this.renderTools(body, i);
     return box;
+  }
+
+
+  /** 来源字段出现的场景：编辑原卡、手动卡、单张新卡；「按来源更新」自己就在改来源，不掺一脚 */
+  private showSourceField(d: WizardDraft): boolean {
+    if (this.opts.target) return false;
+    if (this.opts.edit) return true;
+    if (isManualCardKey(d.key)) return true;
+    return this.sources.length === 1;
+  }
+
+  private sourceIcon(name: string): HTMLElement {
+    const el = createEl('i', { cls: 'bzrv-ic' });
+    el.setAttribute('data-lucide', name);
+    return el;
+  }
+
+  /** 粘贴链接给人看的名字：外链取站点，obsidian:// 取文件名（PDF 带页码） */
+  private sourceUrlLabel(raw: string): string {
+    try {
+      const u = new URL(raw);
+      if (u.protocol === 'obsidian:') {
+        const path = u.searchParams.get('path') || u.searchParams.get('file') || '';
+        const name = path.split('/').pop() || t('wiz.sourceLink');
+        const page = pdfPageOf(raw);
+        return page ? t('origin.pdfPage', { name, n: page }) : name;
+      }
+      return u.hostname.replace(/^www\./i, '');
+    } catch {
+      return t('wiz.sourceLink');
+    }
+  }
+
+  /**
+   * 候选来源：当前笔记的标题 / 块 → 库里最近改过的笔记与 PDF。
+   * 输入本身就是 URI 时只给一条「用它」，第三方链接、手动卡都从这走。
+   */
+  private sourceOptions(query: string, contextPath = ''): SourceOption[] {
+    const raw = query.trim();
+    if (/^(https?:\/\/|obsidian:\/\/)/i.test(raw)) {
+      return [{ kind: 'url', label: this.sourceUrlLabel(raw), hint: t('wiz.sourceLink'), url: raw }];
+    }
+    const q = raw.toLowerCase();
+    const out: SourceOption[] = [];
+    /* 标题/块候选跟着「这张卡的原文」走：面板占着主区域时 activeFile 是面板本身，
+       拿不到笔记；先认 sourceNote / obsidian://open，再退回当前活动文件。 */
+    const notePath = contextPath.trim();
+    const byPath = notePath ? this.app.vault.getAbstractFileByPath(notePath) : null;
+    const target = byPath instanceof TFile ? byPath : this.app.workspace.getActiveFile();
+    if (target) {
+      const cache = this.app.metadataCache.getFileCache(target);
+      for (const h of (cache?.headings ?? [])
+        .filter((x) => !q || x.heading.toLowerCase().includes(q))
+        .slice(0, 3)) {
+        out.push({
+          kind: 'heading',
+          label: `${target.basename} › ${h.heading}`,
+          hint: t('wiz.sourceHeading'),
+          path: target.path,
+          subpath: h.heading,
+        });
+      }
+      for (const id of Object.keys(cache?.blocks ?? {})
+        .filter((x) => !q || x.toLowerCase().includes(q))
+        .slice(0, 2)) {
+        out.push({
+          kind: 'block',
+          label: `${target.basename} › ${id}`,
+          hint: t('wiz.sourceBlock'),
+          path: target.path,
+          subpath: '^' + id,
+        });
+      }
+    }
+    const files = this.app.vault.getFiles()
+      .filter((f) => f.extension === 'md' || f.extension === 'pdf')
+      .filter((f) => !q || f.basename.toLowerCase().includes(q) || f.path.toLowerCase().includes(q))
+      .sort((a, b) => (b.stat?.mtime ?? 0) - (a.stat?.mtime ?? 0));
+    for (const f of files) {
+      if (out.length >= 6) break;
+      if (out.some((o) => o.path === f.path && !o.subpath)) continue;
+      const pdf = f.extension === 'pdf';
+      out.push({
+        kind: pdf ? 'pdf' : 'file',
+        label: f.basename + (pdf ? '.pdf' : ''),
+        hint: pdf ? t('wiz.sourcePdf') : t('wiz.sourceFile'),
+        path: f.path,
+      });
+    }
+    return out.slice(0, 6);
+  }
+
+  /** 这张卡的原文笔记路径（标题/块候选的上下文），没有就交给调用方退回活动文件。 */
+  private sourceContextPath(d: WizardDraft): string {
+    const note = (d.sourceNote?.path ?? '').trim();
+    if (note) return note;
+    const parsed = openLinkOf(d.backlink ?? '');
+    return parsed && /\.md$/i.test(parsed.path) ? parsed.path : '';
+  }
+
+  private sourceIconName(kind: SourceOption['kind']): string {    if (kind === 'heading') return 'heading';
+    if (kind === 'block') return 'hash';
+    if (kind === 'pdf') return 'file-text';
+    if (kind === 'url') return 'link';
+    return 'file-text';
+  }
+
+  private renderSourceField(d: WizardDraft): HTMLElement {
+    const field = createDiv({ cls: 'bzrv-wiz-field bzrv-wiz-srcfield' });
+    field.dataset.key = d.key;
+    field.createSpan({ cls: 'bzrv-wiz-label', text: t('wiz.source') });
+    const view = originOfCard(d);
+    if (view && !this.sourceEdit.has(d.key)) {
+      const row = field.createDiv({ cls: 'bzrv-wiz-srcrow' });
+      const chip = row.createSpan({ cls: 'bzrv-wiz-srcchip' });
+      chip.appendChild(this.sourceIcon('file-text'));
+      chip.createSpan({ cls: 'bzrv-wiz-srcname', text: view.label });
+      const open = row.createEl('button', { cls: 'bzrv-wiz-srclink', text: t('wiz.sourceOpen') });
+      open.type = 'button';
+      open.addEventListener('click', () => { void openCardOrigin(this.app, d); });
+      const change = row.createEl('button', { cls: 'bzrv-wiz-srcact', text: t('wiz.sourceChange') });
+      change.type = 'button';
+      change.addEventListener('click', () => {
+        this.sourceEdit.add(d.key);
+        this.render();
+        window.requestAnimationFrame(() => {
+          this.root.querySelector<HTMLInputElement>('.bzrv-wiz-srcinput')?.focus();
+        });
+      });
+      const clear = row.createEl('button', { cls: 'bzrv-wiz-srcact', text: t('wiz.sourceClear') });
+      clear.type = 'button';
+      clear.addEventListener('click', () => {
+        d.backlink = undefined;
+        d.sourceLabel = undefined;
+        d.sourceNote = undefined;
+        this.sourceEdit.delete(d.key);
+        this.render();
+      });
+      mountIcons(chip);
+      return field;
+    }
+
+    const input = field.createEl('input', { cls: 'bzrv-wiz-input bzrv-wiz-srcinput' });
+    input.type = 'text';
+    input.value = '';
+    input.placeholder = t('wiz.sourcePh');
+    input.addEventListener('focus', () => this.openSourcePop(input, d));
+    input.addEventListener('input', () => {
+      this.sourceActive = 0;
+      this.openSourcePop(input, d);
+    });
+    input.addEventListener('keydown', (e) => {
+      const opts = this.sourceOptions(input.value, this.sourceContextPath(d));
+      if (e.key === 'Escape') {
+        this.closeSourcePop();
+        return;
+      }
+      if (!opts.length) return;
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        this.sourceActive = (this.sourceActive + (e.key === 'ArrowDown' ? 1 : opts.length - 1)) % opts.length;
+        this.paintSourcePop(input, d);
+      } else if (e.key === 'Enter') {
+        e.preventDefault();
+        this.pickSource(d, opts[this.sourceActive] ?? opts[0]);
+      }
+    });
+    if (this.sourceEdit.has(d.key)) {
+      window.requestAnimationFrame(() => input.focus());
+    }
+    return field;
+  }
+
+  private paintSourcePop(input: HTMLInputElement, d: WizardDraft): void {
+    const pop = this.sourcePop;
+    if (!pop) return;
+    pop.empty();
+    const opts = this.sourceOptions(input.value, this.sourceContextPath(d));
+    if (!opts.length) {
+      pop.createDiv({ cls: 'bzrv-popover-empty', text: t('wiz.sourceEmpty') });
+      this.positionSourcePop(input);
+      return;
+    }
+    if (this.sourceActive >= opts.length) this.sourceActive = 0;
+    opts.forEach((o, i) => {
+      const item = pop.createDiv({ cls: 'bzrv-popover-item' });
+      if (i === this.sourceActive) item.addClass('is-active');
+      item.appendChild(this.sourceIcon(this.sourceIconName(o.kind)));
+      item.createSpan({ cls: 'bzrv-wiz-srcopt-label', text: o.label });
+      item.createSpan({ cls: 'bzrv-suggest-hint', text: o.hint });
+      item.addEventListener('mouseenter', () => {
+        this.sourceActive = i;
+        pop.querySelectorAll('.bzrv-popover-item').forEach((el, k) => el.toggleClass('is-active', k === i));
+      });
+      item.addEventListener('mousedown', (ev) => {
+        ev.preventDefault();
+        this.pickSource(d, o);
+      });
+    });
+    mountIcons(pop);
+    this.positionSourcePop(input);
+  }
+
+  private positionSourcePop(input: HTMLInputElement): void {
+    const pop = this.sourcePop;
+    if (!pop) return;
+    const rect = input.getBoundingClientRect();
+    const width = Math.max(260, Math.min(rect.width, 360));
+    pop.style.width = `${width}px`;
+    pop.style.left = `${Math.max(8, Math.min(rect.left, window.innerWidth - width - 8))}px`;
+    const height = pop.offsetHeight || 0;
+    const below = window.innerHeight - rect.bottom;
+    if (below < height + 12 && rect.top > height + 12) {
+      pop.style.top = `${rect.top - height - 6}px`;
+      pop.addClass('is-flip-up');
+    } else {
+      pop.style.top = `${rect.bottom + 6}px`;
+      pop.removeClass('is-flip-up');
+    }
+  }
+
+  private openSourcePop(input: HTMLInputElement, d: WizardDraft): void {
+    if (this.sourcePop && this.sourcePopFor === input) {
+      this.paintSourcePop(input, d);
+      return;
+    }
+    this.closeSourcePop();
+    const pop = document.body.createDiv({ cls: 'bzrv-popover bzrv-wiz-srcpop' });
+    pop.setAttr('data-bzrv', '');
+    /* 浮层挂在 body 上，必须压过弹窗遮罩（topifyZ 会发到 100000+），
+       否则列表算得出坐标也被盖在遮罩下面。 */
+    pop.style.zIndex = this.overlayZ();
+    this.sourcePop = pop;
+    this.sourcePopFor = input;
+    const onDown = (ev: PointerEvent): void => {
+      const t = ev.target as Node | null;
+      if (t && (pop.contains(t) || input.contains(t))) return;
+      this.closeSourcePop();
+    };
+    document.addEventListener('pointerdown', onDown, true);
+    this.sourcePopOff = () => document.removeEventListener('pointerdown', onDown, true);
+    this.paintSourcePop(input, d);
+  }
+
+  private closeSourcePop(): void {
+    this.sourcePopOff?.();
+    this.sourcePopOff = null;
+    this.sourcePop?.remove();
+    this.sourcePop = null;
+    this.sourcePopFor = null;
+  }
+
+  /** 弹窗当前层级 + 1：从面板根往上找第一个带 z-index 的祖先（遮罩那层）。 */
+  private overlayZ(): string {
+    let el: HTMLElement | null = this.root;
+    while (el) {
+      const z = Number(getComputedStyle(el).zIndex);
+      if (Number.isFinite(z) && z > 0) return String(z + 1);
+      el = el.parentElement;
+    }
+    return '1000';
+  }
+
+  private pickSource(d: WizardDraft, o: SourceOption): void {
+    if (o.url) {
+      d.backlink = o.url;
+      d.sourceLabel = o.label;
+    } else if (o.path) {
+      const sub = o.subpath ? `#${o.subpath}` : '';
+      d.backlink = `obsidian://open?path=${encodeURIComponent(o.path)}${sub}`;
+      d.sourceLabel = o.label;
+    }
+    /* 换了来源，旧笔记的字符范围不再成立 */
+    d.sourceNote = undefined;
+    this.sourceEdit.delete(d.key);
+    this.closeSourcePop();
+    this.render();
   }
 
   private renderQuestion(d: WizardDraft, qi: number, q: QuizQuestion): HTMLElement {
@@ -1460,6 +1764,7 @@ class CardWizard {
     if (d.aiText) card.aiText = d.aiText;
     if (d.comment) card.comment = d.comment;
     if (d.backlink) card.backlink = d.backlink;
+    if (d.sourceLabel) card.sourceLabel = d.sourceLabel;
     if (d.sourceNote) card.sourceNote = d.sourceNote;
     return card;
   }
@@ -1480,6 +1785,7 @@ class CardWizard {
     if (src.chapterTitle) d.chapterTitle = src.chapterTitle;
     if (src.comment) d.comment = src.comment;
     if (src.backlink) d.backlink = src.backlink;
+    if (src.sourceLabel) d.sourceLabel = src.sourceLabel;
     if (src.sourceNote) d.sourceNote = src.sourceNote;
     if (mode === 'plain') return d;
 
@@ -1601,7 +1907,11 @@ class CardWizard {
       this.busy = true;
       this.render();
       try {
-        const ok = await this.opts.edit.apply(wizardDraftToContent(d));
+        const ok = await this.opts.edit.apply(wizardDraftToContent(d), {
+          backlink: d.backlink,
+          sourceLabel: d.sourceLabel,
+          sourceNote: d.sourceNote,
+        });
         this.busy = false;
         if (!ok) {
           notice(t('wiz.editFailed'), 'warning');
@@ -1688,6 +1998,7 @@ class CardWizard {
   }
 
   private close(): void {
+    this.closeSourcePop();
     this.auditObserver?.disconnect();
     this.auditObserver = null;
     this.cancelled = true;

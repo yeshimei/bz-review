@@ -70,6 +70,7 @@ export interface WizardDraft {
   aiText?: string;
   comment?: string;
   backlink?: string;
+  sourceLabel?: string;
   sourceNote?: { path: string; from: number; to: number };
   mode: WizardMode;
   /** 抽认卡的正面问句 */
@@ -98,6 +99,7 @@ export interface WizardDraftSource {
   aiText?: string;
   comment?: string;
   backlink?: string;
+  sourceLabel?: string;
   sourceNote?: { path: string; from: number; to: number };
 }
 
@@ -121,6 +123,7 @@ export function wizardDraftOf(
   if (src.chapterTitle) d.chapterTitle = src.chapterTitle;
   if (src.comment) d.comment = src.comment;
   if (src.backlink) d.backlink = src.backlink;
+  if (src.sourceLabel) d.sourceLabel = src.sourceLabel;
   if (src.sourceNote) d.sourceNote = src.sourceNote;
   if (mode === 'plain') return d;
   /* 这个工厂只在「模型已经回来」时用（重新生成 / 换方式），所以题面算 AI 出的 */
@@ -168,6 +171,7 @@ export function wizardDraftForEdit(
   if (src.chapterTitle) d.chapterTitle = src.chapterTitle;
   if (src.comment) d.comment = src.comment;
   if (src.backlink) d.backlink = src.backlink;
+  if (src.sourceLabel) d.sourceLabel = src.sourceLabel;
   if (src.sourceNote) d.sourceNote = src.sourceNote;
   if (mode === 'plain') return d;
   if (mode === 'flashcard') {
@@ -308,6 +312,7 @@ export function draftToInput(d: WizardDraft): ReviewCardInput {
   if (d.aiText) p.aiText = d.aiText;
   if (d.comment) p.comment = d.comment;
   if (d.backlink) p.backlink = d.backlink;
+  if (d.sourceLabel) p.sourceLabel = d.sourceLabel;
   if (d.sourceNote) p.sourceNote = d.sourceNote;
 
   if (d.mode === 'flashcard') {

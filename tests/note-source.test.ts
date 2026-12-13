@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import {
   noteBacklink,
   noteCardKey,
+  notePathOfCard,
   noteSourceOf,
   selectionRange,
   type NoteSource,
@@ -46,8 +47,30 @@ describe('笔记选段出处', () => {
   });
 });
 
-describe('从编辑器读选区范围', () => {
-  const editor = (sel: string, from: number, to: number) => ({
+describe('卡片出处路径（文件缺失判断用）', () => {
+  it('sourceNote 最可信', () => {
+    expect(notePathOfCard({ key: 'note:demo-1', sourceNote: { path: '真笔记.md' }, backlink: 'obsidian://open?path=x.md' }))
+      .toBe('真笔记.md');
+  });
+
+  it('钥匙里的路径兜底（整篇 / 选段）', () => {
+    expect(notePathOfCard({ key: 'note:笔记/围城.md' })).toBe('笔记/围城.md');
+    expect(notePathOfCard({ key: 'note:笔记/围城.md:12:34' })).toBe('笔记/围城.md');
+  });
+
+  it('合成钥匙查不到时，用 backlink 的新来源（换过标题后不再误判缺失）', () => {
+    const url = 'obsidian://open?path=' + encodeURIComponent('学习笔记.md') + '#注意力残留';
+    expect(notePathOfCard({ key: 'note:demo-1', backlink: url })).toBe('学习笔记.md');
+  });
+
+  it('没有出处返回 null', () => {
+    expect(notePathOfCard({ key: 'manual:abc' })).toBeNull();
+    expect(notePathOfCard({ key: 'note:demo-1', backlink: 'obsidian://bz-reader?book=x' })).toBe('demo-1');
+    expect(notePathOfCard(null)).toBeNull();
+  });
+});
+
+describe('从编辑器读选区范围', () => {  const editor = (sel: string, from: number, to: number) => ({
     getSelection: () => sel,
     getCursor: (which: string) => (which === 'from' ? { line: 0, ch: from } : { line: 0, ch: to }),
     posToOffset: (pos: { ch: number }) => pos.ch,
