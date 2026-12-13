@@ -4,17 +4,19 @@ import {
   _resetRevokedForTests,
   _setRevokedHttpForTests,
   checkRevoked,
+  markRevoked,
   revokedCheckedAt,
 } from '../src/data/revoked';
-import { BUILTIN_REVOKED_UPDATED_AT } from '../src/data/revoked-builtin';
-import { signText } from './helpers/sign';
+import { BUILTIN_REVOKED_IDS, BUILTIN_REVOKED_UPDATED_AT } from '../src/data/revoked-builtin';
+import { signCode, signText } from './helpers/sign';
 
-/* 2026-12-01：先回者胜。GitHub raw 真机上拖满 15s，码云 0.7s 就回。
- * 只采信验签通过、且不早于内置名单版本的那一份——旧名单继续等下一源。 */
+/* 2026-12-13：内置快照只做离线兜底，不再当线上名单的准入门槛。
+ * 线上名单只要验签通过、且不比本地见过的最大版本旧，就收；
+ * 比内置旧时，把内置码号并进来继续生效，不能再误报「下载源不可达」。 */
 
-function signedList(updatedAt = BUILTIN_REVOKED_UPDATED_AT + 10_000): string {
-  const text = ['bzr-revoked', '1', String(updatedAt), '', ''].join('\n');
-  return JSON.stringify({ v: 1, updatedAt, ids: [], hashes: [], sig: signText(text) });
+function signedList(updatedAt = BUILTIN_REVOKED_UPDATED_AT + 10_000, ids: string[] = []): string {
+  const text = ['bzr-revoked', '1', String(updatedAt), ids.join(','), ''].join('\n');
+  return JSON.stringify({ v: 1, updatedAt, ids, hashes: [], sig: signText(text) });
 }
 
 const g = globalThis as unknown as Record<string, unknown>;
@@ -40,12 +42,13 @@ describe('停用名单：先回者胜', () => {
     expect(slowResolved).toBe(false);
   });
 
-  it('先回的旧名单不采信，继续等有效名单', async () => {
+  it('先回到比本地见过的更旧的名单不采信，继续等有效名单', async () => {
+    markRevoked('BZP2.e30.c2ln', BUILTIN_REVOKED_UPDATED_AT + 5_000);
     _setRevokedHttpForTests(async (url) => {
       await new Promise((r) => setTimeout(r, url.includes('gitee') ? 40 : 5));
       return url.includes('gitee')
-        ? signedList(BUILTIN_REVOKED_UPDATED_AT - 1000)
-        : signedList();
+        ? signedList(BUILTIN_REVOKED_UPDATED_AT + 4_000)
+        : signedList(BUILTIN_REVOKED_UPDATED_AT + 6_000);
     });
     expect(await checkRevoked('BZP2.e30.c2ln', 300)).toBe('clear');
     expect(revokedCheckedAt()).toBeGreaterThan(0);
@@ -62,13 +65,15 @@ describe('停用名单：先回者胜', () => {
     expect(revokedCheckedAt()).toBeGreaterThan(0);
   });
 
-  it('三条都是旧名单时返回 unknown，不放行', async () => {
+  it('三条都比内置旧也照收，内置码号继续兜底，不再误报源不可达', async () => {
     _setRevokedHttpForTests(async (url) => {
       await new Promise((r) => setTimeout(r, url.includes('gitee') ? 40 : 5));
       return signedList(BUILTIN_REVOKED_UPDATED_AT - 1000);
     });
-    expect(await checkRevoked('BZP2.e30.c2ln', 300)).toBe('unknown');
-    expect(revokedCheckedAt()).toBe(0);
+    const builtinId = BUILTIN_REVOKED_IDS[0];
+    const code = signCode({ id: builtinId, name: '测试' });
+    expect(await checkRevoked(code, 300)).toBe('hit');
+    expect(revokedCheckedAt()).toBeGreaterThan(0);
   });
 
   it('三条源仍全部发出', async () => {
