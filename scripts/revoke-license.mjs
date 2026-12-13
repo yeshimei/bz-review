@@ -143,6 +143,18 @@ const ownCounts = ledgerCounts(ledgerPath);
 const peerPath = PEER_LEDGER_CANDIDATES.find((p) => existsSync(p)) || '';
 const peerCounts = ledgerCounts(peerPath);
 
+/** Reader 线上已签发的停用名单：码号在里面就是真码，台账漏记不算错 */
+const peerRevokedPath = join(root, '..', 'bz-reader', 'docs', 'revoked.json');
+const peerRevoked = (() => {
+  if (!existsSync(peerRevokedPath)) return new Set();
+  try {
+    const doc = JSON.parse(readFileSync(peerRevokedPath, 'utf8'));
+    return new Set((doc.ids || []).map((x) => String(x).trim().toUpperCase()));
+  } catch {
+    return new Set();
+  }
+})();
+
 function writeList(list) {
   list.updatedAt = Math.max(Date.now(), list.updatedAt + 1);
   const doc = {
@@ -221,11 +233,17 @@ if (id) {
   } else {
     const n = counts.get(id) || 0;
     if (n === 0) {
-      fail(
-        sponsor
-          ? `bz-reader 台账里没有 ${id} —— 赞助人码记在那边，确认是不是打错了`
-          : `台账里没有 ${id} —— 确认是不是打错了`,
-      );
+      /* 历史码：台账是后来才建的，老赞助人码可能没记；Reader 的线上停用名单
+         已经把它判死，就说明是真码。补历史缺口时不能因为台账漏记卡住。 */
+      if (sponsor && peerRevoked.has(id)) {
+        console.log(`  （${id} 不在 Reader 台账，但已在 Reader 线上停用名单里，按历史码放行）`);
+      } else {
+        fail(
+          sponsor
+            ? `bz-reader 台账里没有 ${id} —— 赞助人码记在那边，确认是不是打错了`
+            : `台账里没有 ${id} —— 确认是不是打错了`,
+        );
+      }
     }
     if (n > 1) fail(`${id} 在台账里出现 ${n} 次（同一码号签过多枚码），封一个会一起封掉，先查清`);
   }
