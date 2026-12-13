@@ -244,6 +244,8 @@ export function openCardWizardForRegen(
       text,
       comment: card.comment,
       backlink: card.backlink,
+      sourceLabel: card.sourceLabel,
+      sourceNote: card.sourceNote,
     }],
     forcePick: true,
     update: opts.update,
@@ -372,6 +374,7 @@ export async function openCardWizardForEdit(
     text,
     comment,
     backlink: card.backlink,
+    sourceLabel: card.sourceLabel,
     sourceNote: card.sourceNote,
   };
   openCardWizard(app, {
@@ -399,7 +402,7 @@ export async function openCardWizardForEdit(
         }
         return null;
       },
-      apply: (draft) => applyCardEditDraft(card, draft, text, comment),
+      apply: (draft, source) => applyCardEditDraft(card, draft, text, comment, source),
       applied: opts.after,
     },
   });
@@ -416,9 +419,16 @@ async function applyCardEditDraft(
   draft: CardContentDraft,
   text: string,
   comment: string,
+  source?: { backlink?: string; sourceLabel?: string; sourceNote?: { path: string; from: number; to: number } },
 ): Promise<boolean> {
   if (!dataManager) return false;
   const patch: Partial<ReviewCard> = { text, comment, manual: true, mode: draft.mode };
+  /* 来源三件套随内容一起写回：清空时三个字段都是 undefined，恰好把旧值抹掉 */
+  if (source) {
+    patch.backlink = source.backlink;
+    patch.sourceLabel = source.sourceLabel;
+    patch.sourceNote = source.sourceNote;
+  }
   if (draft.mode === 'flashcard') {
     const q = String(draft.qa?.q ?? '').trim();
     /* 2026-12-13：抽认卡问句可选——清空就删掉 qa 与显式标题，

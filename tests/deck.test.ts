@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyFilter, collectFacets, deckOf, describeFilter, isEmptyFilter, tagsOf } from '../src/review/deck';
+import { applyFilter, collectFacets, deckOf, describeFilter, isEmptyFilter, matchesQuery, tagsOf } from '../src/review/deck';
 
 const note = (path: string, extra: Record<string, unknown> = {}) => ({
   id: path,
@@ -75,6 +75,17 @@ describe('筛选', () => {
 
   it('关键字也能搜到标签', () => {
     expect(applyFilter([note('a.md', { tags: ['冷门标签'] })] as any[], { query: '冷门标签' })).toHaveLength(1);
+  });
+
+  it('关键字能搜到来源名与来源笔记路径（列表上看得见就要搜得到）', () => {
+    const urlCard = card('manual:u', '手动创建', 'x', {
+      card: { key: 'manual:u', text: 'x', sourceLabel: '少数派', backlink: 'https://sspai.com/post/1' },
+    }) as any;
+    const noteCard = card('note:n', '手动创建', 'y', {
+      card: { key: 'note:n', text: 'y', sourceNote: { path: '笔记/来源测试.md', from: 0, to: 3 } },
+    }) as any;
+    expect(applyFilter([urlCard], { query: '少数派' })).toHaveLength(1);
+    expect(applyFilter([noteCard], { query: '来源测试' })).toHaveLength(1);
   });
 
   it('空筛选等于不筛（不能把「没填」当成「匹配不到」）', () => {

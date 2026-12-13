@@ -109,10 +109,20 @@ export interface ItemFilter {
   status?: StatusFilter;
 }
 
-/** 关键字匹配：标题 / 路径 / 卡片原文 / 书名 / 章节（卡片管理器搜索框复用） */
+/** 关键字匹配：标题 / 路径 / 卡片原文 / 书名 / 章节 / 来源（卡片管理器搜索框复用） */
 export function matchesQuery(item: ReviewItem, q: string): boolean {
   if (!q) return true;
-  const hay = [item.name, item.filePath, item.card?.text, item.card?.comment, item.card?.bookTitle, item.card?.chapterTitle, ...tagsOf(item)]
+  const hay = [
+    item.name,
+    item.filePath,
+    item.card?.text,
+    item.card?.comment,
+    item.card?.bookTitle,
+    item.card?.chapterTitle,
+    item.card?.sourceLabel,
+    item.card?.sourceNote?.path,
+    ...tagsOf(item),
+  ]
     .filter(Boolean)
     .join('\n')
     .toLowerCase();

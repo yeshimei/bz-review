@@ -114,6 +114,9 @@ export function normalizeCardInput(input: ReviewCardInput, now: number = Date.no
   if (input.chapterTitle) card.chapterTitle = String(input.chapterTitle);
   if (input.comment) card.comment = String(input.comment);
   if (input.backlink) card.backlink = String(input.backlink);
+  /* 来源显示名：只收非空字符串；没有书名·章节的第三方 / 手动卡靠它认来源 */
+  const sourceLabel = String(input.sourceLabel ?? '').trim();
+  if (sourceLabel) card.sourceLabel = sourceLabel;
   /* 笔记选段出处：只收合法范围，脏值丢掉，不留下半截出处 */
   const note = noteSourceOf(input.sourceNote);
   if (note) card.sourceNote = note;

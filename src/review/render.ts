@@ -11,6 +11,7 @@
 import { emptyHtmlStr, esc, iconSpan, stripTitleMarks } from '../core/ui/str';
 import { localeTag, t } from '../i18n/strings';
 import type { ReviewItem } from './data';
+import { originOfCard } from './card-origin';
 import { TRASH_LIMIT, TRASH_TTL_DAYS, type TrashEntry } from './trash';
 import { applyFilter, deckOf, tagsOf, type ItemFilter } from './deck';
 import { isBuried, isHiddenFromQueue } from './card-manager';
@@ -802,7 +803,14 @@ function mgrRowHtml(it: ReviewItem, ctx: { now: number; selected: readonly strin
     : t('mgr.noteMode');
   const chapter = String(it.card?.chapterTitle ?? '').trim();
   const reviews = Number(it.totalReviews) || (it.reviewHistory || []).length;
-  const sub = [chapter, mode, t('mgr.reviewTimes', { n: reviews })].filter(Boolean).join(' · ');
+  /* 整篇笔记卡不算「卡片来源」：它本身就是笔记，别给一行假的「手动创建」 */
+  const cardLike = !!it.card && !isWholeNoteCard(it.card);
+  const origin = cardLike ? originOfCard(it.card) : null;
+  /* 有卡的条目副行也走来源（与卡片视图同一句），否则默认「分类」列表完全看不到来源；
+     笔记条目保持原来的章节 · 方式 · 次数。 */
+  const sub = cardLike
+    ? origin?.label || t('cs.manualCreated')
+    : [chapter, mode, t('mgr.reviewTimes', { n: reviews })].filter(Boolean).join(' · ');
   const badges: string[] = [`<span class="bzrv-mgr-bdg is-mode">${esc(mode)}</span>`];
   if (it.card?.manual) badges.push(`<span class="bzrv-mgr-bdg">${t('mgr.manual')}</span>`);
   if (it.card?.reverseOf) badges.push(`<span class="bzrv-mgr-bdg">${t('mgr.reverseBadge')}</span>`);
@@ -826,7 +834,11 @@ function mgrRowHtml(it: ReviewItem, ctx: { now: number; selected: readonly strin
     <span class="bzrv-mgr-tic">${iconSpan(icon, 'bzrv-mgr-ic')}</span>
     <div class="bzrv-mgr-rmain">
       <div class="bzrv-mgr-rtitle"><span class="bzrv-mgr-name">${name}</span></div>
-      <div class="bzrv-mgr-rsub">${esc(sub)}</div>
+      <div class="bzrv-mgr-rsub"><span class="bzrv-mgr-rsubtext">${esc(sub)}</span>${
+        origin
+          ? `<button class="bzrv-mgr-row-go" type="button" data-mgr-src="${esc(it.filePath)}"><span class="bzrv-sr-only">${esc(t('drawer.openSource'))}</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"/></svg></button>`
+          : ''
+      }</div>
     </div>
     <div class="bzrv-mgr-rbadges">${badges.join('')}</div>
     <div class="bzrv-mgr-rdue ${due.cls}"><b>${esc(due.main)}</b><span>${esc(due.sub)}</span></div>
@@ -875,6 +887,8 @@ function mgrCardBadges(it: ReviewItem, now: number, state: string): string {
     ? cardModeLabel(it.card.mode ?? 'flashcard')
     : t('mgr.noteMode');
   const out = [`<span class="bzrv-mgr-bdg is-mode">${esc(mode)}</span>`];
+  const reviews = Number(it.totalReviews) || (it.reviewHistory || []).length;
+  if (reviews > 0) out.push(`<span class="bzrv-mgr-bdg">${esc(t('mgr.reviewTimes', { n: reviews }))}</span>`);
   if (state === 'done') out.push(`<span class="bzrv-mgr-bdg is-done">${t('due.done')}</span>`);
   for (const tag of tagsOf(it).slice(0, 2)) out.push(`<span class="bzrv-mgr-bdg">${esc(tag)}</span>`);
   return out.join('');
@@ -891,7 +905,17 @@ function mgrCardHtml(it: ReviewItem, ctx: { now: number; selected: readonly stri
     : t('mgr.noteMode');
   const chapter = String(it.card?.chapterTitle ?? '').trim();
   const reviews = Number(it.totalReviews) || (it.reviewHistory || []).length;
-  const sub = [chapter, mode, t('mgr.reviewTimes', { n: reviews })].filter(Boolean).join(' · ');
+  const cardLike = !!it.card && !isWholeNoteCard(it.card);
+  const origin = cardLike ? originOfCard(it.card) : null;
+  /* 有卡的条目：副行改成来源（书名·章节 / 文件·页 / 站点），行尾给一个跳转箭头；
+     没有来源的手动卡留灰字「手动创建」，与复习卡里那个标签同一口径。 */
+  const subHtml = cardLike
+    ? `<div class="bzrv-mgr-card-sub"><span class="bzrv-mgr-card-src${origin ? '' : ' is-empty'}">${esc(origin?.label || t('cs.manualCreated'))}</span>${
+      origin
+        ? `<button class="bzrv-mgr-card-go" type="button" data-mgr-src="${esc(it.filePath)}"><span class="bzrv-sr-only">${esc(t('drawer.openSource'))}</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"/></svg></button>`
+        : ''
+    }</div>`
+    : `<div class="bzrv-mgr-card-sub">${esc([chapter, mode, t('mgr.reviewTimes', { n: reviews })].filter(Boolean).join(' · '))}</div>`;
   const selected = ctx.selected.includes(it.filePath);
   const stateExtra = it.suspended ? ' is-suspended' : isBuried(it, { now }) ? ' is-buried' : state === 'done' ? ' is-completed' : state === 'missing' ? ' is-missing' : '';
   return `<article class="bzrv-mgr-card is-${state}${stateExtra}${selected ? ' is-sel' : ''}" data-mgr-item="1" data-path="${esc(it.filePath)}" data-id="${esc(it.id)}">
@@ -901,7 +925,7 @@ function mgrCardHtml(it: ReviewItem, ctx: { now: number; selected: readonly stri
       <span class="bzrv-mgr-sp"></span>
     </div>
     <div class="bzrv-mgr-card-title">${name}</div>
-    <div class="bzrv-mgr-card-sub">${esc(sub)}</div>
+    ${subHtml}
     <div class="bzrv-mgr-card-foot">
       <div class="bzrv-mgr-rbadges">${mgrCardBadges(it, now, state)}</div>
       <span class="bzrv-mgr-sp"></span>

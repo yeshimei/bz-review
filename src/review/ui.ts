@@ -48,6 +48,7 @@ import type { ReviewItem } from './data';
 import { ReviewDataManager } from './data';
 import { cardTitleOf } from './card-title';
 import { isManualCardKey } from './manual-card';
+import { openCardOrigin } from './card-origin';
 import {
   queueViewHtml, queueCardsHtml, reviewBarHtml, trashPageHtml,
   booksViewHtml, bookGroupsHtml, sortBookSummaries, managerViewHtml, managerOrderedCards, managerGroupedSegments, managerCardsHtml, managerRowsHtml, panelHeadHtml, panelHeadBtnsHtml, panelActIsOn,
@@ -308,6 +309,8 @@ export class UIManager {
   private mgrSelected = new Set<string>();
   /** 管理器搜索框重绘后要把光标放回去 */
   private mgrKeepFocus = false;
+  /** 收起面板后延迟打开来源的定时器：连点多张卡时只认最后一次 */
+  private originTimer = 0;
   /** 批量选择模式 */
   private selectMode = false;
   /** 已选条目（filePath） */
@@ -1491,6 +1494,12 @@ export class UIManager {
       row.addEventListener('click', (e) => {
         const target = e.target as HTMLElement | null;
         if (target?.closest('[data-mgr-check]')) return;
+        /* 来源行尾的箭头：直接跳原文，不打开详情弹窗 */
+        if (target?.closest('[data-mgr-src]')) {
+          e.stopPropagation();
+          if (it.card) this.openCardSource(it.card);
+          return;
+        }
         this.openManagerDrawer(root, it, items);
       });
       bindItemMenuTrigger(row, (x, y) => {
@@ -1511,6 +1520,7 @@ export class UIManager {
         },
         onRemove: () => void this.removeManagerItem(it),
         onOpenSource: () => this.openManagerSource(it),
+        onOpenOrigin: () => { if (it.card) this.openCardSource(it.card); },
       },
     });
     void items;
@@ -2031,6 +2041,19 @@ export class UIManager {
         })();
       },
     });
+  }
+
+  /** 打开卡片来源：先把复习/管理面板收起来，否则笔记开在面板背后，用户只看到面板没动 */
+  private openCardSource(card: ReviewCard): void {
+    this.hideMain();
+    /* 原生页模式下 hideMain 会关掉当前标签页，焦点切换要等一拍；
+       同一帧里开文件会落到后台页签（PDF 尤其明显），所以排到下一轮再开。
+       连点两张卡时后一次覆盖前一次，免得先点的文件过 80ms 又抢焦点。 */
+    if (this.originTimer) window.clearTimeout(this.originTimer);
+    this.originTimer = window.setTimeout(() => {
+      this.originTimer = 0;
+      void openCardOrigin(this.app, card);
+    }, 80);
   }
 
   private openManagerSource(it: ReviewItem): void {
@@ -2783,6 +2806,7 @@ export class UIManager {
       onRate: async (item, rating) => {
         await reviewApp.markReview(item.filePath, rating, { autoPending: true });
       },
+      onOrigin: (card) => this.openCardSource(card),
       /* 抽认卡：卡上没有问句时（加入时没配 AI / 生成失败）现场补一次。
          拿到合格问句就存进卡里，下次直接复用；拿不到返回 null，会话退回内置提示。
          C5：判断用「这张卡的 mode」而不是全局默认方式——全局改成 cloze/quiz 后，
