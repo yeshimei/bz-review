@@ -103,8 +103,13 @@ const peerIds = peer
   : [];
 const merged = [...new Set([...ownIds, ...peerIds])].sort();
 const hashes = [...new Set((own.hashes || []).map((x) => String(x).trim().toLowerCase()).filter(Boolean))].sort();
-/** 闸门取两边较新的版本：对端新封的码也要能让内置名单重新生效 */
-const updatedAt = Math.max(Number(own.updatedAt) || 0, Number(peer?.updatedAt) || 0);
+/* 闸门只取本仓名单版本，不能取两边的较大值。
+   运行时的 pull() 要求线上名单 updatedAt >= BUILTIN_REVOKED_UPDATED_AT；如果这里
+   取了对端较新的版本，而本仓线上名单还没更新，本仓名单就永远达不到闸门，首次
+   激活会被判成「下载源不可达」（2026-12-13 v1.3.0 事故：Reader 名单 12-08，
+   Review 名单 12-07，内置写成 12-08）。对端号仍照常并入 BUILTIN_REVOKED_IDS，
+   只做离线兜底，不再顶高闸门。 */
+const updatedAt = Number(own.updatedAt) || 0;
 
 const arr = (name, type, values) => {
   if (!values.length) return `export const ${name}: readonly ${type}[] = [];`;

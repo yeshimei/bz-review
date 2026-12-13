@@ -78,6 +78,11 @@ describe('发布守卫：内置名单必须与 docs/revoked.json 同步', () => 
     expect(BUILTIN_REVOKED_UPDATED_AT).toBeGreaterThanOrEqual(doc.updatedAt);
   });
 
+  it('闸门取本仓名单版本，不被对端名单顶高（否则线上名单永远追不上，首次激活被判源不可达）', () => {
+    const doc = JSON.parse(readFileSync(listPath, 'utf8')) as { updatedAt: number };
+    expect(BUILTIN_REVOKED_UPDATED_AT).toBe(doc.updatedAt);
+  });
+
   it('本仓名单里的码号一个都不能漏', () => {
     const doc = JSON.parse(readFileSync(listPath, 'utf8')) as { ids: string[] };
     for (const id of doc.ids) {
