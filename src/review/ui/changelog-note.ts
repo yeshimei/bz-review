@@ -101,10 +101,6 @@ interface ChangelogCopy {
   srcBuiltin: string;
   srcGithub: string;
   emptyRoadmap: string;
-  /** 正文顶部三个入口：路线图 / 功能建议 / 问题反馈 */
-  roadmapTab: string;
-  fbBug: string;
-  fbFeature: string;
   fbTodo: string;
   fbDone: string;
   /** 作者否决（不做）——第三态，不是「已完成」 */
@@ -172,9 +168,6 @@ const COPY: Record<'zh' | 'en', ChangelogCopy> = {
     srcBuiltin: '内置',
     srcGithub: 'GitHub',
     emptyRoadmap: 'Review 的路线图还在整理，先去「功能建议」看已采纳的条目',
-    roadmapTab: '路线图',
-    fbBug: '问题反馈',
-    fbFeature: '功能建议',
     fbTodo: '待办',
     fbDone: '已完成',
     fbRejected: '否决',
@@ -234,9 +227,6 @@ const COPY: Record<'zh' | 'en', ChangelogCopy> = {
     srcBuiltin: 'Built-in',
     srcGithub: 'GitHub',
     emptyRoadmap: 'No roadmap items yet',
-    roadmapTab: 'Roadmap',
-    fbBug: 'Bugs',
-    fbFeature: 'Features',
     fbTodo: 'To do',
     fbDone: 'Done',
     fbRejected: 'Rejected',
@@ -746,22 +736,9 @@ function railHtml(list: readonly ChangelogRelease[], active: number): string {
   );
 }
 
-/** 正文顶部一条轻工具条：左边统计，右边路线图 / 功能建议 / 问题反馈 三个入口 */
-function topStripHtml(data: BzrData | null): string {
-  const c = copy();
-  const n = rmTabCounts(data);
-  const pill = (key: 'roadmap' | 'feature' | 'bug', label: string): string =>
-    `<button class="bzs-chgn-toolbtn bzs-chgn-rm-${key}" type="button" data-view-btn="${key}" aria-pressed="false">` +
-    `${RM_ICON}<b>${esc(label)}</b><span class="bzs-chgn-tooln">${n[key]}</span></button>`;
-  return (
-    '<div class="bzs-chgn-toolbar">' +
-    statsHtml(data) +
-    '<div class="bzs-chgn-tools">' +
-    pill('roadmap', c.roadmapTab) +
-    pill('feature', c.fbFeature) +
-    pill('bug', c.fbBug) +
-    '</div></div>'
-  );
+/** 正文顶部一条轻工具条：只保留统计卡（路线图 / 功能建议 / 问题反馈已移除） */
+function topStripHtml(): string {
+  return '<div class="bzs-chgn-toolbar">' + statsHtml(null) + '</div>';
 }
 
 /** 二次确认弹窗（购买 / 支持）：文案固定，跳转地址在点击时从在线数据读 */
@@ -804,13 +781,12 @@ export function changelogNoteHtml(
     railHtml(list, at) +
     '<main class="bzs-chgn-pane">' +
     `<div class="bzs-chgn-hd">${headHtml(head, at === 0)}</div>` +
-    `<div class="bzs-chgn-topbar">${topStripHtml(data)}</div>` +
+    `<div class="bzs-chgn-topbar">${topStripHtml()}</div>` +
     '<div class="bzs-chgn-wrap">' +
     '<div class="bzs-chgn-fade-top"></div>' +
     `<div class="bzs-chgn-body">${groupsHtml(head)}</div>` +
     '<div class="bzs-chgn-fade-bot"></div>' +
     '</div>' +
-    viewsHtml(data) +
     '</main>' +
     `<footer class="bzs-chgn-ft">${linksHtml()}${supportBtnHtml(names)}</footer>` +
     `<button class="bzs-chgn-close" type="button"><span class="bzs-sr-only">${c.close}</span>${CLOSE_SVG}</button>` +
@@ -821,9 +797,8 @@ export function changelogNoteHtml(
     `<div class="bzs-chgn-mbar"><div class="bzs-chgn-mtitle">${CLOCK_SVG}${c.title}</div>` +
     `<button class="bzs-chgn-close" type="button"><span class="bzs-sr-only">${c.close}</span>${CLOSE_SVG}</button>` +
     '</div>' +
-    `<div class="bzs-chgn-mtop">${topStripHtml(data)}</div>` +
+    `<div class="bzs-chgn-mtop">${topStripHtml()}</div>` +
     `<div class="bzs-chgn-mpage">${list.map((r, i) => mobReleaseHtml(r, i === 0)).join('')}</div>` +
-    viewsHtml(data) +
     `<div class="bzs-chgn-mtools">${linksHtml()}${supportBtnHtml(names)}</div>` +
     '</div>';
 
@@ -1002,7 +977,6 @@ export function openChangelogNote(
       window.removeEventListener('resize', syncFade);
       bodyEl?.removeEventListener('scroll', syncFade);
       offSupport();
-      offData();
       /* 确认弹窗挂 body，关窗时连 ESC 层一起收走，不留孤儿节点 */
       unmountConfirmDialog();
     },
@@ -1030,64 +1004,6 @@ export function openChangelogNote(
   offSupport = onPatronsChange(() => syncSupportBadges(popup));
   void refreshPatrons();
 
-  /* 在线配置：打开时后台校验一次；拉到了就**原地换**统计卡与路线图，
-     不重开弹窗（用户不会看到闪一下）。数据层有 60 秒节流与 6 小时缓存。 */
-  const syncData = (d: BzrData): void => {
-    /* 工具条整块重建会丢掉视图按钮的选中态（.on / aria-pressed）：
-       先记下当前视图，重建后按同一套逻辑给两端重新套上。 */
-    const currentView = popup.querySelector<HTMLElement>('.bzs-chgn')?.dataset.view
-      || popup.querySelector<HTMLElement>('.bzs-chgn-m')?.dataset.view
-      || 'log';
-    const stats = popup.querySelector<HTMLElement>('.bzs-chgn-topbar');
-    const mstats = popup.querySelector<HTMLElement>('.bzs-chgn-mtop');
-    if (stats) setHtml(stats, topStripHtml(d));
-    if (mstats) setHtml(mstats, topStripHtml(d));
-    popup.querySelectorAll<HTMLElement>('[data-rm-list]').forEach((el) => {
-      setHtml(el, roadmapRowsHtml(d));
-    });
-    popup.querySelectorAll<HTMLElement>('[data-fb-list]').forEach((el) => {
-      const key = el.dataset.fbList === 'bug' ? 'bug' : 'feature';
-      setHtml(el, feedbackRowsHtml(d, key));
-    });
-    const counts = rmTabCounts(d);
-    popup.querySelectorAll<HTMLElement>('[data-view-btn]').forEach((b) => {
-      const n = b.querySelector<HTMLElement>('.bzs-chgn-tooln');
-      const key = b.dataset.viewBtn as 'roadmap' | 'feature' | 'bug' | undefined;
-      if (n && key) n.textContent = String(counts[key]);
-    });
-    setView(currentView);
-  };
-  offData = onBzrDataChange(syncData);
-  void refreshBzrData();
-
-  /* 正文视图：log / roadmap / feature / bug，只换正文区，不动头部与页脚。
-     桌面 .bzs-chgn 与手机 .bzs-chgn-m 各有一套 data-view 与工具条，
-     两套必须一起写：只切一端，换端看就是旧状态（高亮 / 正文都对不上）。 */
-  const applyView = (scope: HTMLElement, key: string): void => {
-    scope.dataset.view = key;
-    /* 显式切显示：点 tab 后反馈列表替换日志正文，不叠加在正文下面。
-       CSS 已经写了同样的规则，这里再钉一层，避免被别的样式覆盖。 */
-    scope.querySelectorAll<HTMLElement>('.bzs-chgn-wrap, .bzs-chgn-mpage').forEach((el) => {
-      el.style.display = key === 'log' ? '' : 'none';
-    });
-    scope.querySelectorAll<HTMLElement>('.bzs-chgn-views').forEach((el) => {
-      el.style.display = key === 'log' ? 'none' : 'flex';
-    });
-    scope.querySelectorAll<HTMLElement>('.bzs-chgn-view').forEach((el) => {
-      el.style.display = el.dataset.viewPage === key ? 'flex' : 'none';
-    });
-    scope.querySelectorAll<HTMLElement>('[data-view-btn]').forEach((b) => {
-      const on = key !== 'log' && b.dataset.viewBtn === key;
-      b.classList.toggle('on', on);
-      b.setAttribute('aria-pressed', on ? 'true' : 'false');
-    });
-  };
-  const setView = (key: string): void => {
-    popup.querySelectorAll<HTMLElement>('.bzs-chgn, .bzs-chgn-m').forEach((scope) => {
-      applyView(scope, key);
-    });
-  };
-
   /* 切版本：只换头部与正文两处，不重建整个弹窗（页脚的链接与关闭钮不用重绑） */
   const select = (i: number): void => {
     const release = list[i];
@@ -1104,7 +1020,6 @@ export function openChangelogNote(
       else el.removeAttribute('aria-current');
     });
     /* 点版本列表 = 回日志，并清掉入口高亮（桌面 + 手机两套一起清） */
-    setView('log');
     if (typeof window !== 'undefined') window.requestAnimationFrame(syncFade);
   };
 
@@ -1129,15 +1044,7 @@ export function openChangelogNote(
       return;
     }
 
-    /* 顶部三个入口：在正文区直接切视图（路线图 / 功能建议 / 问题反馈）。
-       再点一次当前入口就回日志；点左侧版本列表也会回日志（见 select）。 */
-    const viewBtn = target.closest<HTMLElement>('[data-view-btn]');
-    if (viewBtn) {
-      const scope = viewBtn.closest<HTMLElement>('.bzs-chgn, .bzs-chgn-m');
-      const key = viewBtn.dataset.viewBtn || 'roadmap';
-      setView(scope && scope.dataset.view === key ? 'log' : key);
-      return;
-    }
+    /* 顶部三个入口已移除，不再有正文内视图切换 */
 
     if (target.closest('.bzs-chgn-close')) { modal.close(); return; }
     /* 支持作者（2026-11-10）：先收日志窗再开赞赏窗——两层遮罩叠着，
