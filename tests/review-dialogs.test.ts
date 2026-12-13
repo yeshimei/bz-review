@@ -13,13 +13,13 @@ describe('复习插件 · 照搬 reader 的更新日志 / 支持作者', () => {
     expect(allocZAbove(below)).toBeGreaterThan(250000);
   });
 
-  it('更新日志保留版本时间轴、三页签与页脚支持作者', () => {
+  it('更新日志保留版本时间轴与页脚支持作者，三页签入口已移除', () => {
     const src = read('src/review/ui/changelog-note.ts');
     expect(src).toContain('bzs-chgn-rail');
     expect(src).toContain('bzs-chgn-toolbar');
-    expect(src).toContain('data-view-btn');
-    expect(src).toContain('roadmapTab');
-    expect(src).toContain('fbBug');
+    expect(src).not.toContain('data-view-btn');
+    expect(src).not.toContain('roadmapTab');
+    expect(src).not.toContain('fbBug');
     expect(src).toContain('chgnsupport');
   });
 
