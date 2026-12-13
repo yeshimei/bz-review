@@ -51,10 +51,24 @@ describe('originOfCard', () => {
 });
 
 describe('链接解析', () => {
-  it('obsidian://open 取出 path 与 #subpath', () => {
+  it('obsidian://open 取出 path；编码过的中文标题解回原文', () => {
     const parsed = openLinkOf(`obsidian://open?path=${encodeURIComponent('书/第三章.md')}#%E6%A0%87%E9%A2%98`);
     expect(parsed?.path).toBe('书/第三章.md');
-    expect(parsed?.link).toBe('书/第三章.md#%E6%A0%87%E9%A2%98');
+    /* 交给 openLinkText 的必须是标题原文：%E6%A0%87%E9%A2%98 按字面找标题找不到（真机复现） */
+    expect(parsed?.link).toBe('书/第三章.md#标题');
+  });
+
+  it('已经是原文的标题原样保留；PDF 页码不动', () => {
+    const raw = openLinkOf(`obsidian://open?path=${encodeURIComponent('笔记/来源.md')}#第 3 节`);
+    expect(raw?.link).toBe('笔记/来源.md#第 3 节');
+    const pdf = openLinkOf(`obsidian://open?path=${encodeURIComponent('pdfs/论文.pdf')}#page=7`);
+    expect(pdf?.link).toBe('pdfs/论文.pdf#page=7');
+    expect(pdfPageOf(pdf?.link ?? '')).toBe(7);
+  });
+
+  it('标题里带裸 % 解不开时原样保留，不抛错', () => {
+    const parsed = openLinkOf(`obsidian://open?path=${encodeURIComponent('笔记/进度.md')}#完成 100%`);
+    expect(parsed?.link).toBe('笔记/进度.md#完成 100%');
   });
 
   it('不是 obsidian://open 的串不解析', () => {

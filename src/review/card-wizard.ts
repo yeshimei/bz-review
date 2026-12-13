@@ -34,7 +34,7 @@ import {
 import { defaultCardMethod } from './card-mode';
 import { generateOneQuizQuestion, QUIZ_OPTIONS_MIN, QUIZ_OPTIONS_MAX } from './card-quiz';
 import { isManualCardKey } from './manual-card';
-import { openCardOrigin, openLinkOf, originOfCard, pdfPageOf } from './card-origin';
+import { labelOfUri, openCardOrigin, openLinkOf, originOfCard, pdfPageOf } from './card-origin';
 import { ruleCloze } from './cloze';
 import { paraTextLength, textOffsetIn } from './cloze-dom';
 import type { ReviewCard } from './data';
@@ -241,6 +241,8 @@ class CardWizard {
   private sourcePopFor: HTMLInputElement | null = null;
   private sourcePopOff: (() => void) | null = null;
   private sourceActive = 0;
+  /** 全库来源候选：一次弹窗里按键不该反复扫库+排序，缓存 8 秒 */
+  private sourceFileCache: { at: number; files: TFile[] } | null = null;
   /** 挖空卡的滚动位置（点词会重画这一屏） */
   private clozeScroll = new Map<string, number>();
   private pickerScroll = new Map<string, number>();
@@ -738,18 +740,20 @@ class CardWizard {
 
   /** 粘贴链接给人看的名字：外链取站点，obsidian:// 取文件名（PDF 带页码） */
   private sourceUrlLabel(raw: string): string {
-    try {
-      const u = new URL(raw);
-      if (u.protocol === 'obsidian:') {
-        const path = u.searchParams.get('path') || u.searchParams.get('file') || '';
-        const name = path.split('/').pop() || t('wiz.sourceLink');
-        const page = pdfPageOf(raw);
-        return page ? t('origin.pdfPage', { name, n: page }) : name;
-      }
-      return u.hostname.replace(/^www\./i, '');
-    } catch {
-      return t('wiz.sourceLink');
+    return labelOfUri(raw) || t('wiz.sourceLink');
+  }
+
+  private sourceFileList(): TFile[] {
+    const now = Date.now();
+    if (!this.sourceFileCache || now - this.sourceFileCache.at > 8000) {
+      this.sourceFileCache = {
+        at: now,
+        files: this.app.vault.getFiles()
+          .filter((f) => f.extension === 'md' || f.extension === 'pdf')
+          .sort((a, b) => (b.stat?.mtime ?? 0) - (a.stat?.mtime ?? 0)),
+      };
     }
+    return this.sourceFileCache.files;
   }
 
   /**
@@ -793,10 +797,8 @@ class CardWizard {
         });
       }
     }
-    const files = this.app.vault.getFiles()
-      .filter((f) => f.extension === 'md' || f.extension === 'pdf')
-      .filter((f) => !q || f.basename.toLowerCase().includes(q) || f.path.toLowerCase().includes(q))
-      .sort((a, b) => (b.stat?.mtime ?? 0) - (a.stat?.mtime ?? 0));
+    const files = this.sourceFileList()
+      .filter((f) => !q || f.basename.toLowerCase().includes(q) || f.path.toLowerCase().includes(q));
     for (const f of files) {
       if (out.length >= 6) break;
       if (out.some((o) => o.path === f.path && !o.subpath)) continue;
@@ -819,7 +821,8 @@ class CardWizard {
     return parsed && /\.md$/i.test(parsed.path) ? parsed.path : '';
   }
 
-  private sourceIconName(kind: SourceOption['kind']): string {    if (kind === 'heading') return 'heading';
+  private sourceIconName(kind: SourceOption['kind']): string {
+    if (kind === 'heading') return 'heading';
     if (kind === 'block') return 'hash';
     if (kind === 'pdf') return 'file-text';
     if (kind === 'url') return 'link';
@@ -838,7 +841,17 @@ class CardWizard {
       chip.createSpan({ cls: 'bzrv-wiz-srcname', text: view.label });
       const open = row.createEl('button', { cls: 'bzrv-wiz-srclink', text: t('wiz.sourceOpen') });
       open.type = 'button';
-      open.addEventListener('click', () => { void openCardOrigin(this.app, d); });
+      open.addEventListener('click', () => {
+        /* 编辑窗是带遮罩的弹窗：原地开原文只会开在遮罩背后，用户什么都看不到。
+           先收起弹窗再跳；有已填内容就照常走二次确认，别把草稿悄悄丢了。 */
+        const go = (): void => {
+          this.close();
+          /* 与 openCardSource 同一拍：等遮罩卸载、焦点回到主区域后再开文件 */
+          window.setTimeout(() => { void openCardOrigin(this.app, d); }, 80);
+        };
+        if (this.hasUnsaved()) confirmDiscard(go);
+        else go();
+      });
       const change = row.createEl('button', { cls: 'bzrv-wiz-srcact', text: t('wiz.sourceChange') });
       change.type = 'button';
       change.addEventListener('click', () => {
@@ -858,6 +871,25 @@ class CardWizard {
         this.render();
       });
       mountIcons(chip);
+      /* PDF 只选到文件时给一个页码位：候选里挑不了页，又不想逼用户手写 URI */
+      const parsed = openLinkOf(view.href);
+      const pdfPath = parsed && /\.pdf$/i.test(parsed.path) ? parsed.path : '';
+      if (pdfPath) {
+        const pageRow = field.createDiv({ cls: 'bzrv-wiz-srcpage' });
+        pageRow.createSpan({ cls: 'bzrv-wiz-srcpage-label', text: t('wiz.sourcePage') });
+        const pageInput = pageRow.createEl('input', { cls: 'bzrv-wiz-srcpage-input' });
+        pageInput.type = 'number';
+        pageInput.min = '1';
+        pageInput.value = String(pdfPageOf(d.backlink ?? '') ?? '');
+        pageInput.placeholder = '—';
+        pageInput.addEventListener('change', () => {
+          const n = Math.trunc(Number(pageInput.value));
+          const base = `obsidian://open?path=${encodeURIComponent(pdfPath)}`;
+          d.backlink = Number.isFinite(n) && n > 0 ? `${base}#page=${n}` : base;
+          d.sourceLabel = labelOfUri(d.backlink);
+          this.render();
+        });
+      }
       return field;
     }
 
@@ -925,6 +957,8 @@ class CardWizard {
   private positionSourcePop(input: HTMLInputElement): void {
     const pop = this.sourcePop;
     if (!pop) return;
+    /* 输入框被重画/弹窗已关时直接收浮层，别把固定定位留在屏幕上 */
+    if (!input.isConnected) { this.closeSourcePop(); return; }
     const rect = input.getBoundingClientRect();
     const width = Math.max(260, Math.min(rect.width, 360));
     pop.style.width = `${width}px`;
@@ -958,8 +992,17 @@ class CardWizard {
       if (t && (pop.contains(t) || input.contains(t))) return;
       this.closeSourcePop();
     };
+    /* 浮层是 fixed：滚动弹窗正文或窗口尺寸变了，输入框会走、浮层不走，必须跟。
+       scroll 不冒泡，用捕获接住内部滚动容器。 */
+    const onMove = (): void => this.positionSourcePop(input);
     document.addEventListener('pointerdown', onDown, true);
-    this.sourcePopOff = () => document.removeEventListener('pointerdown', onDown, true);
+    document.addEventListener('scroll', onMove, true);
+    window.addEventListener('resize', onMove);
+    this.sourcePopOff = () => {
+      document.removeEventListener('pointerdown', onDown, true);
+      document.removeEventListener('scroll', onMove, true);
+      window.removeEventListener('resize', onMove);
+    };
     this.paintSourcePop(input, d);
   }
 
@@ -987,7 +1030,9 @@ class CardWizard {
       d.backlink = o.url;
       d.sourceLabel = o.label;
     } else if (o.path) {
-      const sub = o.subpath ? `#${o.subpath}` : '';
+      /* subpath 按 URI 规则编码：中文标题/含空格的标题直接拼进 # 会让整条链接不合规；
+         openLinkOf 负责在交给 openLinkText 前解回原文（见 card-origin.rawHashOf）。 */
+      const sub = o.subpath ? `#${encodeURIComponent(o.subpath)}` : '';
       d.backlink = `obsidian://open?path=${encodeURIComponent(o.path)}${sub}`;
       d.sourceLabel = o.label;
     }

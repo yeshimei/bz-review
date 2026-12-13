@@ -41,6 +41,23 @@ export function noteSourceOf(raw: unknown): NoteSource | null {
 }
 
 /**
+ * obsidian://open 的 path/file 参数（已解码）；不是该协议或解析失败返回 null。
+ *
+ * 纯函数、零依赖：card-origin 的链接解析与这里的「文件丢没丢」共用同一口径。
+ */
+export function pathOfObsidianOpen(uri: unknown): string | null {
+  const raw = typeof uri === 'string' ? uri.trim() : '';
+  if (!raw.startsWith('obsidian://open')) return null;
+  try {
+    const url = new URL(raw);
+    const path = (url.searchParams.get('path') || url.searchParams.get('file') || '').trim();
+    return path || null;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * 这张卡来自哪篇笔记（整篇或选段），不是笔记卡返回 null。
  *
  * 判据三处，按可信度：卡上存的 sourceNote.path；backlink 的
@@ -54,15 +71,8 @@ export function notePathOfCard(card: { key?: string; sourceNote?: { path?: strin
   const stored = String(card.sourceNote?.path ?? '').trim();
   if (stored) return stored;
   const back = String(card.backlink ?? '').trim();
-  if (back.startsWith('obsidian://open')) {
-    try {
-      const url = new URL(back);
-      const path = (url.searchParams.get('path') || url.searchParams.get('file') || '').trim();
-      if (/\.md$/i.test(path)) return path;
-    } catch {
-      /* 坏链接继续看钥匙 */
-    }
-  }
+  const backPath = pathOfObsidianOpen(back);
+  if (backPath && /\.md$/i.test(backPath)) return backPath;
   const key = String(card.key ?? '');
   if (key.startsWith(NOTE_KEY_PREFIX)) {
     const rest = key.slice(NOTE_KEY_PREFIX.length);

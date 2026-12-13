@@ -14,6 +14,7 @@ import { openExternalUrl } from '../core/utils';
 import { readerJumpUrl } from '../core/reader-link';
 import { t } from '../i18n/strings';
 import { displayBookTitle } from './manual-card';
+import { pathOfObsidianOpen } from './note-source';
 import { backlinkOfCard, type JumpCardLike } from './reader-jump';
 
 export interface OriginCardLike extends JumpCardLike {
@@ -53,26 +54,47 @@ export function pdfPageOf(uri: string): number | null {
   return Number.isFinite(n) && n > 0 ? n : null;
 }
 
+/**
+ * 原始串里 # 之后的片段。
+ *
+ * 不能直接用 `URL.hash`：`new URL('…?path=x#注意力残留')` 会把中文和空格
+ * 百分号编码，`#%E6%B3%A8…` 交给 openLinkText 按标题查找必然落空（真机
+ * 2026-12-13 复现：编码链接停在第 0 行、原文标题跳到第 22 行）。从原始
+ * 串截取能保住用户写的原文；只有已经编码过的旧链接才解码一次。
+ */
+function rawHashOf(uri: string): string {
+  const at = uri.indexOf('#');
+  if (at < 0) return '';
+  const hash = uri.slice(at);
+  try {
+    /* 解不开（标题里带裸 % 之类）就原样保留，宁可跳不过也别抛 */
+    return '#' + decodeURIComponent(hash.slice(1));
+  } catch {
+    return hash;
+  }
+}
+
 /** obsidian://open 的 path/file 参数 → openLinkText 能吃的链接（带上 #page / #heading） */
 export function openLinkOf(uri: string): { path: string; link: string } | null {
   const raw = textOf(uri);
   if (!raw.startsWith('obsidian://open')) return null;
-  let url: URL;
-  try {
-    url = new URL(raw);
-  } catch {
-    return null;
-  }
-  const path = url.searchParams.get('path') || url.searchParams.get('file') || '';
-  if (!path.trim()) return null;
-  return { path, link: path + (url.hash || '') };
+  const path = pathOfObsidianOpen(raw);
+  if (!path) return null;
+  return { path, link: path + rawHashOf(raw) };
 }
 
-function urlLabel(uri: string): string {
+/** 给人看的 URI 名：外链取站点，obsidian:// 取文件名（PDF 带页码） */
+export function labelOfUri(uri: string): string {
   try {
-    return new URL(uri).hostname.replace(/^www\./i, '');
+    const u = new URL(uri);
+    if (u.protocol === 'obsidian:') {
+      const name = displayNameOf(pathOfObsidianOpen(uri) || '');
+      const page = pdfPageOf(uri);
+      return name ? (page ? t('origin.pdfPage', { name, n: page }) : name) : '';
+    }
+    return u.hostname.replace(/^www\./i, '');
   } catch {
-    return uri;
+    return '';
   }
 }
 
@@ -101,7 +123,7 @@ export function originOfCard(card: OriginCardLike | null | undefined): CardOrigi
     label = page ? t('origin.pdfPage', { name, n: page }) : name;
   }
   if (!label && href) {
-    if (/^https?:/i.test(href)) label = urlLabel(href);
+    if (/^https?:/i.test(href)) label = labelOfUri(href);
     else if (href.startsWith('obsidian://open')) {
       const parsed = openLinkOf(href);
       if (parsed) {
@@ -120,25 +142,29 @@ export function originOfCard(card: OriginCardLike | null | undefined): CardOrigi
   return { label, href, kind };
 }
 
-/* 只有纯标签场景（列表、复习卡）用这一条，免得每处都判空 */
-export function originLabelOf(card: OriginCardLike | null | undefined): string {
-  return originOfCard(card)?.label ?? '';
-}
-
 interface MarkdownEditorLike {
   offsetToPos(offset: number): unknown;
   setSelection(from: unknown, to: unknown): void;
   scrollIntoView(range: { from: unknown; to: unknown }, center?: boolean): void;
 }
 
-/** 笔记选段：打开后把当时的范围重新选上；编辑器没就绪就只打开文件 */
-function selectNoteRange(app: App, card: OriginCardLike): void {
+/** 笔记选段：打开后把当时的范围重新选上；编辑器没就绪就重试几拍，用户切走就放弃 */
+function selectNoteRange(app: App, card: OriginCardLike, tries = 6): void {
   const src = card.sourceNote;
   if (!src) return;
   try {
+    const activePath = app.workspace.getActiveFile()?.path ?? '';
+    /* 目标文件还没切过来就再等一拍；最多六拍（约 360ms），用户真切走也不会一直被追 */
+    if (activePath !== src.path) {
+      if (tries > 0) window.setTimeout(() => selectNoteRange(app, card, tries - 1), 60);
+      return;
+    }
     const leaf = app.workspace.activeLeaf as unknown as { view?: { editor?: MarkdownEditorLike } } | null;
     const editor = leaf?.view?.editor;
-    if (!editor || typeof editor.offsetToPos !== 'function') return;
+    if (!editor || typeof editor.offsetToPos !== 'function') {
+      if (tries > 0) window.setTimeout(() => selectNoteRange(app, card, tries - 1), 60);
+      return;
+    }
     const from = editor.offsetToPos(Math.max(0, Number(src.from) || 0));
     const to = editor.offsetToPos(Math.max(0, Number(src.to) || 0));
     editor.setSelection(from, to);

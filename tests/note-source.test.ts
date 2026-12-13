@@ -8,6 +8,7 @@ import {
   noteCardKey,
   notePathOfCard,
   noteSourceOf,
+  pathOfObsidianOpen,
   selectionRange,
   type NoteSource,
 } from '../src/review/note-source';
@@ -48,6 +49,13 @@ describe('笔记选段出处', () => {
 });
 
 describe('卡片出处路径（文件缺失判断用）', () => {
+  it('obsidian://open 的 path 参数统一从这里取（card-origin 共用）', () => {
+    expect(pathOfObsidianOpen('obsidian://open?path=' + encodeURIComponent('笔记/围城.md'))).toBe('笔记/围城.md');
+    expect(pathOfObsidianOpen('obsidian://open?vault=x&file=围城.md')).toBe('围城.md');
+    expect(pathOfObsidianOpen('obsidian://bz-reader?book=x')).toBeNull();
+    expect(pathOfObsidianOpen('https://example.com')).toBeNull();
+  });
+
   it('sourceNote 最可信', () => {
     expect(notePathOfCard({ key: 'note:demo-1', sourceNote: { path: '真笔记.md' }, backlink: 'obsidian://open?path=x.md' }))
       .toBe('真笔记.md');

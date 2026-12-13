@@ -309,6 +309,8 @@ export class UIManager {
   private mgrSelected = new Set<string>();
   /** 管理器搜索框重绘后要把光标放回去 */
   private mgrKeepFocus = false;
+  /** 收起面板后延迟打开来源的定时器：连点多张卡时只认最后一次 */
+  private originTimer = 0;
   /** 批量选择模式 */
   private selectMode = false;
   /** 已选条目（filePath） */
@@ -2045,8 +2047,13 @@ export class UIManager {
   private openCardSource(card: ReviewCard): void {
     this.hideMain();
     /* 原生页模式下 hideMain 会关掉当前标签页，焦点切换要等一拍；
-       同一帧里开文件会落到后台页签（PDF 尤其明显），所以排到下一轮再开。 */
-    window.setTimeout(() => { void openCardOrigin(this.app, card); }, 80);
+       同一帧里开文件会落到后台页签（PDF 尤其明显），所以排到下一轮再开。
+       连点两张卡时后一次覆盖前一次，免得先点的文件过 80ms 又抢焦点。 */
+    if (this.originTimer) window.clearTimeout(this.originTimer);
+    this.originTimer = window.setTimeout(() => {
+      this.originTimer = 0;
+      void openCardOrigin(this.app, card);
+    }, 80);
   }
 
   private openManagerSource(it: ReviewItem): void {

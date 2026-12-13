@@ -803,7 +803,14 @@ function mgrRowHtml(it: ReviewItem, ctx: { now: number; selected: readonly strin
     : t('mgr.noteMode');
   const chapter = String(it.card?.chapterTitle ?? '').trim();
   const reviews = Number(it.totalReviews) || (it.reviewHistory || []).length;
-  const sub = [chapter, mode, t('mgr.reviewTimes', { n: reviews })].filter(Boolean).join(' · ');
+  /* 整篇笔记卡不算「卡片来源」：它本身就是笔记，别给一行假的「手动创建」 */
+  const cardLike = !!it.card && !isWholeNoteCard(it.card);
+  const origin = cardLike ? originOfCard(it.card) : null;
+  /* 有卡的条目副行也走来源（与卡片视图同一句），否则默认「分类」列表完全看不到来源；
+     笔记条目保持原来的章节 · 方式 · 次数。 */
+  const sub = cardLike
+    ? origin?.label || t('cs.manualCreated')
+    : [chapter, mode, t('mgr.reviewTimes', { n: reviews })].filter(Boolean).join(' · ');
   const badges: string[] = [`<span class="bzrv-mgr-bdg is-mode">${esc(mode)}</span>`];
   if (it.card?.manual) badges.push(`<span class="bzrv-mgr-bdg">${t('mgr.manual')}</span>`);
   if (it.card?.reverseOf) badges.push(`<span class="bzrv-mgr-bdg">${t('mgr.reverseBadge')}</span>`);
@@ -827,7 +834,11 @@ function mgrRowHtml(it: ReviewItem, ctx: { now: number; selected: readonly strin
     <span class="bzrv-mgr-tic">${iconSpan(icon, 'bzrv-mgr-ic')}</span>
     <div class="bzrv-mgr-rmain">
       <div class="bzrv-mgr-rtitle"><span class="bzrv-mgr-name">${name}</span></div>
-      <div class="bzrv-mgr-rsub">${esc(sub)}</div>
+      <div class="bzrv-mgr-rsub"><span class="bzrv-mgr-rsubtext">${esc(sub)}</span>${
+        origin
+          ? `<button class="bzrv-mgr-row-go" type="button" data-mgr-src="${esc(it.filePath)}"><span class="bzrv-sr-only">${esc(t('drawer.openSource'))}</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"/></svg></button>`
+          : ''
+      }</div>
     </div>
     <div class="bzrv-mgr-rbadges">${badges.join('')}</div>
     <div class="bzrv-mgr-rdue ${due.cls}"><b>${esc(due.main)}</b><span>${esc(due.sub)}</span></div>
@@ -894,10 +905,11 @@ function mgrCardHtml(it: ReviewItem, ctx: { now: number; selected: readonly stri
     : t('mgr.noteMode');
   const chapter = String(it.card?.chapterTitle ?? '').trim();
   const reviews = Number(it.totalReviews) || (it.reviewHistory || []).length;
-  const origin = originOfCard(it.card);
+  const cardLike = !!it.card && !isWholeNoteCard(it.card);
+  const origin = cardLike ? originOfCard(it.card) : null;
   /* 有卡的条目：副行改成来源（书名·章节 / 文件·页 / 站点），行尾给一个跳转箭头；
      没有来源的手动卡留灰字「手动创建」，与复习卡里那个标签同一口径。 */
-  const subHtml = it.card
+  const subHtml = cardLike
     ? `<div class="bzrv-mgr-card-sub"><span class="bzrv-mgr-card-src${origin ? '' : ' is-empty'}">${esc(origin?.label || t('cs.manualCreated'))}</span>${
       origin
         ? `<button class="bzrv-mgr-card-go" type="button" data-mgr-src="${esc(it.filePath)}"><span class="bzrv-sr-only">${esc(t('drawer.openSource'))}</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"/></svg></button>`
