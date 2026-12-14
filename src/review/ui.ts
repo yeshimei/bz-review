@@ -288,6 +288,8 @@ export class UIManager {
   private keepFilterFocus = false;
   /** 关键字输入的防抖句柄 */
   private filterTimer: number | null = null;
+  /** 队列筛选框正在组字（中文输入法）：组字期间只记值、不重画（重画会把输入框换掉） */
+  private filterComposing = false;
   /** 面板内置页（批 8）：统计 / 设置 / 已完成 / 已移出 / 按书档案 / 卡片管理器 */
   /* 内置页（批 8 起）：统计 / 设置 / 已完成 / 已移出。同一内容区、同一行页签入口，
      不再各开一套弹窗（用户 2026-11-15 口径：全部内置到面板，入口在右上角；
@@ -672,6 +674,7 @@ export class UIManager {
       window.clearTimeout(this.filterTimer);
       this.filterTimer = null;
     }
+    this.filterComposing = false; // 组字标记不跨面板生命周期（关面板时输入框已拆，收不到 compositionend）
     if (this.escHandle) {
       this.escHandle.unregister();
       this.escHandle = null;
@@ -709,6 +712,9 @@ export class UIManager {
        免得 isVisible（菜单层 ESC）还指着游离节点、或下次打开时两颗按钮都亮着。 */
     this.closeMoreMenu();
     if (this.sprint) return;
+    /* 中文输入法组字期间不重画：整页一换，正在组字的筛选框节点连同候选窗一起没了
+       （用户看到的是「拼音打不出中文」）。定字后 compositionend 再排一拍刷新。 */
+    if (this.filterComposing) return;
     /* 卡片会话正接管内容区：这时候重画队列会把它冲掉（评级会顺手调本方法，
        等于每评一张就把会话打回队列）。会话结束时 onExit 自己会重画。 */
     if (this.cardSession) return;
@@ -721,6 +727,7 @@ export class UIManager {
        一个几百字节的小文件，比「进回收站再读一次、回来再读一次」省一次闪烁。 */
     this.trashEntries = await loadTrash(this.app);
     this.trashCount = this.trashEntries.length;
+    if (this.filterComposing) return; // 组字在 await 期间开始：这一拍先不换列表
     this.renderEntries(items);
   }
 
@@ -740,6 +747,9 @@ export class UIManager {
    *  翻篇/冲刺回收等一切刷新不再把滚位打回顶部、不再丢键盘焦点。 */
   renderEntries(items: ReviewItem[]): void {
     if (this.sprint) return;
+    /* 中文输入法组字期间不重绘：输入框在整段列表里，一换节点组字会话就断。
+       嵌入宿主（app.ts 的 refreshPanel）也走这里，所以判据放在最里层兜全。 */
+    if (this.filterComposing) return;
     this.popup?.classList.toggle('bzrv-queue-page', !this.page);
     const container = this.entriesContainer;
     if (!container) return;
@@ -2580,11 +2590,41 @@ export class UIManager {
     container.querySelectorAll<HTMLElement>('[data-fld]').forEach((el) => {
       const fld = el.dataset.fld || '';
       if (el.instanceOf(HTMLInputElement)) {
-        el.addEventListener('input', () => {
+        /* 中文输入法保护（用户反馈：筛选框打不出中文）：输入一次就整页重画，会把 IME 的
+           组字状态连同输入框一起拆掉，拼音还没上屏就被当成英文字符提交。组字期间只记值、
+           绝不重画；compositionend 之后再按最终文本过滤一次。 */
+        const scheduleFilter = (): void => {
           this.filter.query = el.value;
           this.keepFilterFocus = true;
           if (this.filterTimer) window.clearTimeout(this.filterTimer);
-          this.filterTimer = window.setTimeout(() => void this.refreshPanel(), 220);
+          this.filterTimer = window.setTimeout(() => {
+            this.filterTimer = null;
+            if (this.filterComposing) return;
+            void this.refreshPanel();
+          }, 220);
+        };
+        el.addEventListener('compositionstart', () => {
+          this.filterComposing = true;
+          if (this.filterTimer) {
+            window.clearTimeout(this.filterTimer);
+            this.filterTimer = null;
+          }
+        });
+        el.addEventListener('compositionend', () => {
+          this.filterComposing = false;
+          scheduleFilter();
+        });
+        el.addEventListener('blur', () => {
+          // compositionend 丢失的兜底：失焦后不会再有组字，别让标记卡死后续过滤
+          this.filterComposing = false;
+        });
+        el.addEventListener('input', (e) => {
+          /* isComposing 在部分输入法里比 composition 事件更早/更晚，两个判据都认 */
+          if (this.filterComposing || ('isComposing' in e && e.isComposing === true)) {
+            this.filter.query = el.value;
+            return;
+          }
+          scheduleFilter();
         });
       } else if (el.instanceOf(HTMLSelectElement)) {
         el.addEventListener('change', () => {
