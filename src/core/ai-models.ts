@@ -10,7 +10,6 @@ import { requestUrl } from 'obsidian';
 import { getProviderDescriptor, providerKeyLabelOf, providerLabelOf } from './ai';
 import type { AIProviderDescriptor } from './ai';
 import { resolveProviderId } from './ai-provider-id';
-import { isMobileEnv } from './mobile';
 import { parseExtraHeaders } from './ai-headers';
 import { tryGetSettings } from './settings-provider';
 import { t } from '../i18n/strings';
@@ -277,19 +276,6 @@ export function pickEmbeddingModels(data: unknown): ModelOption[] {
 export function isQwen3Embedding8b(model: unknown): boolean {
   const name = typeof model === 'string' ? model : '';
   return /qwen3[-_]?embedding[:\-_.]?8b\b/i.test(name);
-}
-
-/**
- * 向量化服务端点（「获取模型」按钮拉列表用）：与 secondbrain/config.ts buildConfig 同口径——
- * 移动端优先「移动端远程地址」、未配置回落本地；两键留空一律默认 http://localhost:11434。
- * 嵌入与重排两个模型行共用这一个地址（issue 429：重排走的就是同一台 Ollama）。
- * （规则镜像域侧实现：域侧 IS_MOBILE 另有 UA 兜底，此处按 obsidian Platform 判定。）
- */
-export function embeddingServiceUrl(): string {
-  const s = tryGetSettings();
-  const local = String(s.secondBrainOllamaUrl || '').trim() || OLLAMA_BASE_URL;
-  const remote = String(s.secondBrainRemoteOllamaUrl || '').trim();
-  return isMobileEnv() && remote ? remote : local;
 }
 
 /** 重排模型名判定：社区转换版命名五花八门、capabilities 里也没有 rerank 这一档，

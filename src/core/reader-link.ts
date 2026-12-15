@@ -11,7 +11,6 @@
  *
  * 只做拼装与打开，不解释书目语义：哪些参数该传、章节名是不是兜底假名，由调用方判断。
  */
-import { openExternalUrl } from './utils';
 
 /** 协议参数上限（与 bz-reader data/deeplink.ts 的 SNIPPET 一致：20 字足够唯一定位一次） */
 export const READER_TEXT_SNIPPET = 20;
@@ -37,12 +36,4 @@ export function readerJumpUrl(bookId: string, target: ReaderJumpTarget = {}): st
   const chapter = String(target.chapter ?? '').trim();
   if (chapter) q.push(`c=${encodeURIComponent(chapter)}`);
   return `obsidian://bz-reader?${q.join('&')}`;
-}
-
-/** 打开书内位置；返回是否真的发起了（bookId 空 → false，调用方留在原地） */
-export function openReaderJump(app: unknown, bookId: string, target: ReaderJumpTarget = {}): boolean {
-  const url = readerJumpUrl(bookId, target);
-  if (!url) return false;
-  openExternalUrl(app, url);
-  return true;
 }

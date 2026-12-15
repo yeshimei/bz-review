@@ -12,7 +12,6 @@
  *     早就返回了，生成在后台继续。
  * ============================================================ */
 import { createAI, type AIService } from '../core/ai';
-import { tryGetSettings } from '../core/settings-provider';
 import type { ReviewCard } from './data';
 import { isManualCardKey } from './manual-card';
 import type { QuizQuestion } from './quiz-core/manager';
@@ -29,18 +28,6 @@ export { CARD_MODES, cardModeOf, defaultCardMethod, isCardMode, modeOfCard } fro
 
 /** 复习题量口径 → 抽题比例（全部 = 1、一半 = 2）；划线卡做题 2026-12-12 起按它取题 */
 export { cardQuizRatioForScope } from './card-quiz';
-
-/** 老「每轮抽题比例」（分母）：2=一半、3=三分之一、4=四分之一。
- *  只留兼容老数据 / 老调用方，划线卡做题已改走 cardQuizRatioForScope。 */
-export function cardQuizRatioOf(settings?: unknown): number {
-  const s: unknown = settings ?? tryGetSettings();
-  const ratio = s && typeof s === 'object' && 'reviewCardQuizRatio' in s
-    ? (s as { reviewCardQuizRatio?: unknown }).reviewCardQuizRatio
-    : undefined;
-  const n = Math.round(Number(ratio) || 3);
-  return Math.min(4, Math.max(2, n));
-}
-
 /** 生成一张卡需要的全部外部能力（测试里注入假的就行） */
 export interface CardPrepareContext {
   mode: CardMode;

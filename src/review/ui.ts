@@ -2737,15 +2737,6 @@ export class UIManager {
 
   // ================= 空态引导 =================
 
-  /** 空库引导（保留给可能的调用点）：先看视频教程了解用法 */
-  private async showWatchHelp(): Promise<void> {
-    await openFlowDialog({
-      title: t('ui.helpTitle'),
-      message: t('ui.helpBody'),
-      actions: [{ label: t('common.gotIt'), value: 'ok', cta: true }],
-    });
-  }
-
   // ================= 冲刺入口（连接 app 编排） =================
 
   private async beginRound(): Promise<void> {
@@ -3001,16 +2992,6 @@ export class UIManager {
     bindItemMenuTrigger(card, (x, y) => {
       this.openManagerRowMenu(item, card, card.parentElement ?? card, items, { x, y });
     });
-  }
-
-  private async openItemFile(item: ReviewItem): Promise<void> {
-    const file = this.app.vault.getAbstractFileByPath(item.filePath);
-    if (!(file instanceof TFile)) {
-      notice(t('ui.fileDeleted', { name: item.name }), 'warning');
-      return;
-    }
-    const leaf = this.app.workspace.getLeaf(false);
-    await leaf.openFile(file);
   }
 }
 

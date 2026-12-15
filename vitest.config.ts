@@ -22,5 +22,17 @@ export default defineConfig({
     include: ['tests/**/*.test.ts'],
     exclude: ['node_modules/**'],
     testTimeout: 20000,
+    coverage: {
+      provider: 'v8',
+      include: ['src/**/*.ts'],
+      reporter: ['text-summary', 'json-summary', 'text'],
+      reportsDirectory: 'coverage',
+      thresholds: {
+        lines: 80,
+        statements: 76.5,
+        functions: 77.5,
+        branches: 64,
+      },
+    },
   },
 });

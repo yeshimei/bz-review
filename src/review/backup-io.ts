@@ -89,13 +89,3 @@ export async function importCardsFromMarkdown(
   const res = await dm.addCards(cards.map((c) => c.card));
   return { added: res.added, skipped: res.skipped, rejected: res.rejected, overLimitMessage: res.overLimitMessage };
 }
-
-/** 备份文件里能读出多少条（弹窗里给个预览，别让用户盲恢复） */
-export function countOfBackup(raw: string): number | null {
-  try {
-    const parsed = parseBackup(JSON.parse(raw.replace(/^\uFEFF/, '')));
-    return parsed.ok ? parsed.items.length : null;
-  } catch {
-    return null;
-  }
-}

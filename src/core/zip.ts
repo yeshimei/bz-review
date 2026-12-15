@@ -139,10 +139,6 @@ function defaultInflateRaw(data: Uint8Array): Uint8Array {
   return new Uint8Array(out.buffer, out.byteOffset, out.byteLength);
 }
 
-/** 解压依赖（测试注入） */
-export interface ZipDeps {
-  inflateRaw?: (data: Uint8Array) => Uint8Array;
-}
 
 /**
  * 异步 inflateRaw：优先桌面 Node（快），没有再走标准 DecompressionStream。
@@ -197,42 +193,4 @@ export async function extractZipEntryAsync(
   }
   if (entry.crc && crc32(out) !== entry.crc) throw new Error(t('zip.err.crc', { name: entry.name }));
   return out;
-}
-
-/**
- * 解出**一条**条目。长度与 crc32 都校验通过才返回；否则抛错（宁可重下，不写坏文件）。
- */
-export function extractZipEntry(bytes: Uint8Array, entry: ZipEntry, deps: ZipDeps = {}): Uint8Array {
-  const o = entry.localOffset;
-  if (o + 30 > bytes.length || u32(bytes, o) !== SIG_LOC) throw new Error(t('zip.err.entryHead', { name: entry.name }));
-  const nameLen = u16(bytes, o + 26);
-  const extraLen = u16(bytes, o + 28);
-  const start = o + 30 + nameLen + extraLen;
-  const end = start + entry.compressedSize;
-  if (end > bytes.length) throw new Error(t('zip.err.entryRange', { name: entry.name }));
-  const raw = bytes.subarray(start, end);
-
-  let out: Uint8Array;
-  if (entry.method === 0) out = raw.slice();
-  else if (entry.method === 8) out = (deps.inflateRaw ?? defaultInflateRaw)(raw);
-  else throw new Error(t('zip.err.method', { method: entry.method, name: entry.name }));
-
-  if (entry.size && out.byteLength !== entry.size) {
-    throw new Error(t('zip.err.size', { name: entry.name, want: entry.size, got: out.byteLength }));
-  }
-  if (entry.crc && crc32(out) !== entry.crc) throw new Error(t('zip.err.crc', { name: entry.name }));
-  return out;
-}
-
-/**
- * 按路径尾部找条目（`node.exe` / `bin/node`）。
- * 用「尾部匹配」而不是全等：官方包里带一层 `node-vX-win-x64/` 顶级目录，且各平台
- * 顶级目录名不同——写全路径等于把版本号硬编码进代码。
- */
-export function findZipEntry(entries: ZipEntry[], suffix: string): ZipEntry | null {
-  const want = `/${suffix}`;
-  for (const e of entries) {
-    if (e.name === suffix || e.name.endsWith(want)) return e;
-  }
-  return null;
 }

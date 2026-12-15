@@ -27,3 +27,6 @@ export const Platform = { isMobile: false, isDesktop: true };
 export const normalizePath = (p: string): string => p;
 export const moment = {};
 export const debounce = <T>(fn: T): T => fn;
+
+export class FuzzySuggestModal {}
+

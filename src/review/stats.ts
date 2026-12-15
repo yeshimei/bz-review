@@ -254,20 +254,3 @@ export function compareReviewLoad(items: ReviewItem[]): LoadCompare | null {
   return { notes, actual, fixed, saved, percent: fixed > 0 ? saved / fixed : 0, spanDays: maxSpan };
 }
 
-/** 负载分布：返回 { date: YYYY-MM-DD, count } 数组（N 天内，含今天） */
-export function loadDistribution(items: ReviewItem[], nDays: number): Array<{ date: string; count: number }> {
-  const out: Array<{ date: string; count: number }> = [];
-  for (let i = 0; i < nDays; i++) {
-    const d = new Date();
-    d.setDate(d.getDate() + i);
-    out.push({ date: dateKey(d), count: 0 });
-  }
-  for (const item of items) {
-    if (item.completed || item.isCompleted || !item.nextReviewDate || item.isMissing) continue;
-    const d = new Date(item.nextReviewDate);
-    const key = dateKey(d);
-    const slot = out.find((x) => x.date === key);
-    if (slot) slot.count++;
-  }
-  return out;
-}

@@ -105,27 +105,3 @@ export function escAttr(s: string): string {
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;');
 }
-
-/** 已知平台品牌色映射（密码条目头像底色；password-vault 域 render.ts 消费；原 encrypt 侧同款已随 ADR-0158 退役） */
-export const PLATFORM_COLOR_MAP: Record<string, string> = {
-  github: '#5a5f73',
-  微信: '#3eb575',
-  支付宝: '#4f7cf7',
-  notion: '#111111',
-  哔哩哔哩: '#fb7299',
-  招商银行: '#d43d3d',
-  豆瓣: '#3fa34d',
-};
-
-/** 哈希回退调色板（8 色） */
-export const PALETTE = ['#7c6bd6', '#3e8e5a', '#c98a1e', '#4f7cf7', '#d43d3d', '#2a9d8f', '#b4551d', '#5a5f73'];
-
-/** 平台色：品牌色映射 + h*31 哈希回退（纯层内联散列，保持零依赖） */
-export function colorOf(platform: string): string {
-  const k = Object.keys(PLATFORM_COLOR_MAP).find((x) => (platform || '').toLowerCase().includes(x.toLowerCase()));
-  if (k) return PLATFORM_COLOR_MAP[k];
-  let h = 0;
-  const t = platform || '?';
-  for (let i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) >>> 0;
-  return PALETTE[h % PALETTE.length];
-}

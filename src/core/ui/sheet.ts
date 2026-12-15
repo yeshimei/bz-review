@@ -16,7 +16,6 @@
  * ============================================================ */
 import { escManager } from '../esc-manager';
 import { bindMaskDismiss } from '../mask-dismiss';
-import { notifyFloatClosed } from '../home-return';
 import { allocZ } from '../z-order';
 import { markOwned } from '../scope';
 import { firstFocusable, trapFocus } from './focus-trap';
@@ -52,8 +51,6 @@ export interface SheetOptions {
   focusTrap?: boolean;
   /** ESC 层 id */
   escLayer?: string;
-  /** 关闭时通知首页返回总线（uiModal 用） */
-  notifyFloatClosed?: boolean;
   /** 打开前先移除同选择器的旧浮层（增强弹窗的单例语义） */
   exclusiveSelector?: string;
   /** 挂到遮罩上的 data-* 标记（如 mgdOverlay） */
@@ -223,7 +220,6 @@ export function openSheet(opts: SheetOptions = {}): SheetHandle {
     // 已被新弹窗 exclusiveSelector 摘掉的旧壳不再抢回焦点
     if (wasConnected && opts.focusTrap !== false) restoreFocus();
     opts.onClose?.();
-    if (opts.notifyFloatClosed) notifyFloatClosed();
   };
 
   function close(fromY = 0): void {

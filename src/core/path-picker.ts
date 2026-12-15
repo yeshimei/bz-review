@@ -170,47 +170,6 @@ export function normalizePicked(list: string[]): string[] {
   return out;
 }
 
-/* ==================== chips 渲染（设置行内与选择器共用） ==================== */
-
-/** 已选目录 chips 渲染：✕ 移除后 onChange 回传最新列表；onChipClick 提供时 chip 文本可点重开选择器（ticket 133）。
- *  emptyText 传 '' 时不渲染空态占位文字（ticket 133：设置行空态只显示选择按钮）。
- *  ✕ 按钮事件不冒泡到文本点击（onclick 挂在 name 节点上）。 */
-export function renderPathChips(
-  container: HTMLElement,
-  selected: string[],
-  onChange: (list: string[]) => void,
-  emptyText = t('pk.notChosen'),
-  onChipClick?: (path: string) => void
-): void {
-  container.innerHTML = '';
-  container.classList.add('bzrv-path-picker-chips');
-  if (selected.length === 0) {
-    if (!emptyText) return;
-    const empty = createSpan();
-    empty.className = 'bzrv-path-picker-chips-empty';
-    empty.textContent = emptyText;
-    container.appendChild(empty);
-    return;
-  }
-  for (const path of selected) {
-    const label = path === '' ? t('pk.root') : path;
-    const chip = createSpan();
-    chip.className = 'bzrv-path-picker-chip' + (onChipClick ? ' bzrv-path-picker-chip--click' : '');
-    const name = createSpan();
-    name.className = 'bzrv-path-picker-chip-name';
-    name.textContent = label;
-    if (onChipClick) name.onclick = () => onChipClick(path);
-    const x = createEl('button');
-    x.className = 'bzrv-path-picker-chip-x';
-    x.textContent = '✕';
-    x.appendChild(Object.assign(createSpan(), { className: 'bzrv-sr-only', textContent: t('pk.removeLabel', { label }) }));
-    x.onclick = () => onChange(selected.filter((p) => p !== path));
-    chip.appendChild(name);
-    chip.appendChild(x);
-    container.appendChild(chip);
-  }
-}
-
 /* ==================== 设置行助手（chips + 选择…/添加…按钮，无手输输入框） ==================== */
 
 export interface PathSettingRowOptions {
@@ -346,10 +305,6 @@ export function renderPathSettingRow(opts: PathSettingRowOptions): { refresh: ()
  *
  * 显隐是运行时值：系统文件夹选择器（本文件下半）仍用 DISPLAY_NONE，避免静态样式误判。 */
 const DISPLAY_NONE = 'none';
-
-/** 关闭当前选择器。原生 FuzzySuggestModal 由宿主按 Esc 自行关闭，无需插件清浮层；
- *  保留这个导出兼容可能的外部 import（当前仓库内无调用）。 */
-export function closePathPicker(): void { /* no-op：原生 modal 自管生命周期 */ }
 
 /** 两次选择是否同一集合（顺序无关） */
 function sameSelection(a: string[], b: string[]): boolean {

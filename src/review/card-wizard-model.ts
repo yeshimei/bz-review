@@ -26,13 +26,6 @@ export interface WizardModeMeta {
   hint: string;
 }
 
-export const WIZARD_MODE_META: readonly WizardModeMeta[] = [
-  { value: 'plain', label: '全文回忆', hint: '不调 AI，直接展开原文自己回忆' },
-  { value: 'flashcard', label: '抽认卡', hint: 'AI 出一句正面提醒，背面是完整原文' },
-  { value: 'quiz', label: '做题', hint: 'AI 出几道选择题，可删、可补、可重出' },
-  { value: 'cloze', label: '挖空', hint: '把关键短语挖掉，自己填回去' },
-];
-
 /** 方式名与说明的文案 key（WIZARD_MODE_META 是中文基准，渲染取这里） */
 const WIZARD_MODE_KEYS: Record<WizardMode, { label: MsgKey; hint: MsgKey }> = {
   plain: { label: 'cwm.label.plain', hint: 'cwm.hint.plain' },

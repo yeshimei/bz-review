@@ -18,7 +18,6 @@ export const SOURCES = [
   "src/core/ui/tokens.css",
   "src/core/ui/components.css",
   "src/review/styles.css",
-  "src/review/analysis/styles.css",
   "src/review/ui/styles/settings-page.css",
   "src/review/ui/styles/changelog.css",
   "src/review/ui/styles/changelog-roadmap.css",

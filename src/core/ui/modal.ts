@@ -9,36 +9,6 @@
  * ============================================================ */
 import { setMarkup } from './markup';
 import { openSheet } from './sheet';
-/**
- * bindFormSubmit（效率基元，diary 写链路效率#2 首个消费方）：弹窗表单回车提交。
- * - Ctrl/⌘+Enter：恒提交（textarea / 按钮聚焦 / 无聚焦都在内）；
- * - 纯 Enter：仅在单行 input（HTMLInputElement）聚焦时提交；textarea 不拦（回车换行）；
- *   域内已消费（preventDefault）的放行不重复提交——keydown 消费时浏览器不再派发
- *   keypress、keypress 消费时冒泡到本层可见 defaultPrevented，uiSuggest 接管回填与
- *   diary 手输日期 commitManualEdit 两条路径都不双发；uiSuggest 开着但无高亮项时
- *   放行提交（suggest.ts 效率整改 12 口径一致）；
- * - 标 data-bz-no-form-submit 的 input 豁免（弹窗内过滤/搜索框：回车只筛不提交）。
- * 纯 Enter 走 keypress 段监听：输入框的 keypress 消费在 target 阶段先于本层冒泡，
- * defaultPrevented 可见；Ctrl/⌘+Enter 走 keydown 段（Chrome 不为组合键派发 keypress）。
- */
-export function bindFormSubmit(popup: HTMLElement, onSubmit: () => void): void {
-  popup.addEventListener('keydown', (e: KeyboardEvent) => {
-    if (e.defaultPrevented || e.isComposing) return;
-    if (e.key !== 'Enter') return;
-    if (!(e.ctrlKey || e.metaKey)) return; // 纯 Enter 交 keypress 段（输入框消费在彼处可见）
-    e.preventDefault();
-    onSubmit();
-  });
-  popup.addEventListener('keypress', (e: KeyboardEvent) => {
-    if (e.defaultPrevented) return; // uiSuggest 接管 / 域内输入框已消费（如手输日期提交）
-    if (e.key !== 'Enter' || e.ctrlKey || e.metaKey) return; // Ctrl/⌘+Enter 已在 keydown 段提交
-    const t = e.target;
-    if (!(t instanceof HTMLInputElement)) return; // 仅单行 input；textarea 回车换行不拦
-    if (t.dataset.bzNoFormSubmit !== undefined) return; // 过滤/搜索框豁免
-    e.preventDefault();
-    onSubmit();
-  });
-}
 
 /**
  * 存活 uiModal 登记表（M13/A1）：open 登记 close 句柄、close 注销（幂等 close 防双注销）。
@@ -94,7 +64,6 @@ export function uiModal(opts: BzModalOpts): { mask: HTMLElement; popup: HTMLElem
     autofocus: focusEnabled,
     focusTrap: focusEnabled,
     // 首页返回总线（从首页菜单点开的表单弹窗，关掉即「功能闭合」；主面板内的弹窗不受影响）
-    notifyFloatClosed: true,
     onClose: () => {
       liveModals.delete(closeRef); // 存活登记表注销（幂等 close 只走一次）
       opts.onClose?.();

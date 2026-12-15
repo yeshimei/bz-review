@@ -34,7 +34,6 @@
 import { getApp } from './app';
 import { tryGetSettings } from './settings-provider';
 import { notify } from './notice';
-import { pluginRelDirOf } from './plugin-path';
 import { DEFAULT_STORAGE_DIR, initialStorageDir, normalizeStorageDir } from './storage-path';
 import type { TAbstractFile } from 'obsidian';
 import { t } from '../i18n/strings';
@@ -78,32 +77,6 @@ export function storageDir(): string {
   return normalizeStorageDir(s && s.storagePath);
 }
 
-/**
- * 数据目录初值（2026-10-29：缺省 = <插件目录>/storage，小写）。
- *
- * **只在 data.json 里还没有值时写一次**，此后它就是普通设置项 —— 用户改过就听用户的。
- * 已经有值的库一律不碰：哪怕值是插件早期自己写进去的老 CONFIG/STORAGE，那也是库里数据
- * 的实际位置，改它等于搬家（老用户升级过来不受这个缺省值影响）。
- *
- * 判据：
- *  1. 已有 storagePath → 什么都不做（哪怕值正好是老的 CONFIG/STORAGE）；
- *  2. 盘上已有 <插件目录>/storage → 认它（清过一次 data.json 的库照旧接回原处）；
- *  3. 都没有 → 新库，写 <插件目录>/storage（目录本身等首次落盘／引导探针时再建）。
- *
- * 不再「盘上有老 CONFIG/STORAGE 就认领」：那会让 CONFIG 目录在界面上继续出现，
- * 而用户要的是它彻底退场。没有 storagePath 就是没设过，一律落到新缺省。
- *
- * 为什么不把「缺省」做成现算：归一函数要在没有 app 的地方被调用（值守进程、纯函数单测），
- * 兜底必须是常量；而「数据住哪」这件事必须落成一个看得见、改得动、值守也读得到的值。
- *
- * @returns 是否写了新值（调用方据此调度落盘）
- */
-export async function bootstrapStorageDir(app: StorageApp, settings: { storagePath?: string } | null | undefined): Promise<boolean> {
-  if (!settings) return false;
-  if (String(settings.storagePath || '').trim()) return false;
-  settings.storagePath = initialStorageDir(pluginRelDirOf(app));
-  return true;
-}
 
 /** 共享数据文件路径（base 可覆盖 storagePath——旧字段兜底域用 storagePath||xxxPath） */
 export function storageFile(name: string, base?: string): string {
@@ -159,55 +132,6 @@ export function enqueueFileTask<T>(filePath: string, task: () => Promise<T>): Pr
     if (fileTaskQueues.get(filePath) === tail) fileTaskQueues.delete(filePath);
   });
   return run;
-}
-
-// ---------- 段级合并写（D1 可靠写契约原语 2） ----------
-
-/**
- * 断言磁盘现值为对象形态（段级合并写的适用前提）。
- * 数组/null/标量 → 抛错不写盘：把数组硬展开成对象会静默改形丢数据，宁可让调用方
- * 显式归一（news 先例：wrapArrayToNewsData 包旧数组后再走段写）；onCorrupt 返回 false
- * 的「不清盘」域读到 null 也在此抛错——不清盘语义下不应盲目段写。
- */
-function assertPlainObject(filePath: string, current: unknown): Record<string, unknown> {
-  if (current && typeof current === 'object' && !Array.isArray(current)) return current as Record<string, unknown>;
-  const got = Array.isArray(current) ? 'array' : current === null ? 'null' : typeof current;
-  throw new Error('storage: 段级合并写要求对象形态 JSON（' + filePath + ' 读到 ' + got + '），请先归一文件形态');
-}
-
-/**
- * 「读-改-段写」一步式组合（D1 可靠写契约原语 2；news writeNewsDataMerged 先例上沉）：
- * 串行队列内 读磁盘现值 → writer 基于现值产出「本次声明的改动段」→ 未声明段保留磁盘
- * 现值 → 合并写回。插件与守护进程/其他写方双写同一文件时各声明各段，互不覆盖、
- * 不再放大「读-写窗口踩踏」。
- * - 磁盘缺失 → defaultValue 基底（缺省 {}）；损坏 → 走留档 + 降级初始化（原语 3）后以默认值为基底；
- * - 磁盘现值非对象形态（数组/标量/null）→ 抛错不写盘（见 assertPlainObject）；
- * - 返回合并后的完整对象（调用方免二次读盘）。
- * 注意：本体已含同路径串行入队，勿再包一层 enqueueFileTask（队列不可重入，会死锁）。
- */
-export function updateFileSections<T extends object>(
-  filePath: string,
-  writer: (current: T) => Partial<T> | Promise<Partial<T>>,
-  opts: JsonFileStoreOptions<T> = {}
-): Promise<T> {
-  return enqueueFileTask(filePath, async () => {
-    const store = jsonFileStore<T>(filePath, { ...opts, defaultValue: opts.defaultValue ?? ({} as T) });
-    const current = assertPlainObject(filePath, await store.read());
-    const set = (await writer(current as T)) || {};
-    const next = { ...current, ...set } as T;
-    await store.write(next);
-    return next;
-  });
-}
-
-/** 段级合并写（声明式糖）：mergeWriteSections(path, set) ≡ updateFileSections(path, () => set)。
- *  只声明改动段、未声明段取磁盘现值；要拿合并后完整对象请用 updateFileSections。 */
-export function mergeWriteSections<T extends object>(
-  filePath: string,
-  set: Partial<T>,
-  opts: JsonFileStoreOptions<T> = {}
-): Promise<void> {
-  return updateFileSections(filePath, () => set, opts).then(() => undefined);
 }
 
 /** Obsidian vault.create 对已存在路径抛错（消息含 "already exists"）——并发首建竞态判定 */

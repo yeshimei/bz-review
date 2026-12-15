@@ -46,14 +46,6 @@ export async function removeTrashKeys(app: App, keys: readonly string[]): Promis
   await store(app).write(takeFromTrash(list, keys).list);
 }
 
-/** 取回并同时从回收站移除（数据层恢复用） */
-export async function takeTrash(app: App, keys: readonly string[]): Promise<TrashEntry[]> {
-  const list = normalize(await store(app).read());
-  const { list: rest, restored } = takeFromTrash(list, keys);
-  if (restored.length) await store(app).write(rest);
-  return restored;
-}
-
 export async function clearTrash(app: App): Promise<void> {
   await store(app).write([]);
 }

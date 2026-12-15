@@ -53,18 +53,6 @@ export async function getCardQuiz(key: string): Promise<QuizQuestion[] | null> {
   return isQuizQuestions(list) && list.length ? list : null;
 }
 
-/** 一次取多张（复习队列里一次问几十条，不逐条读盘） */
-export async function getCardQuizzes(keys: readonly string[]): Promise<Record<string, QuizQuestion[]>> {
-  const bank = await readBank();
-  const out: Record<string, QuizQuestion[]> = {};
-  for (const raw of Array.isArray(keys) ? keys : []) {
-    const k = cleanKey(raw);
-    const list = bank[k]?.questions;
-    if (k && isQuizQuestions(list) && list.length) out[k] = list;
-  }
-  return out;
-}
-
 /** 题库条目形状守卫（题库来自磁盘 JSON，运行时可能缺字段/畸形） */
 function isQuizQuestions(v: unknown): v is QuizQuestion[] {
   return Array.isArray(v) && v.every((q: unknown) =>

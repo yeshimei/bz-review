@@ -25,7 +25,6 @@ import { requestUrl } from 'obsidian';
 import { getApp } from './app';
 import { parseExtraHeaders } from './ai-headers';
 import { resolveModelLimits } from './model-limits';
-import { toBase64 } from './crypto';
 import { DEFAULT_AI_PROVIDER, resolveProviderId } from './ai-provider-id';
 import { ensureReaderAi, ownAiConfigured } from './ai-share';
 import { locale, t } from '../i18n';
@@ -1148,46 +1147,6 @@ export interface AIImageInput {
 export type AIContentPart =
   | { type: 'text'; text: string }
   | { type: 'image_url'; image_url: AIImageInput };
-
-/** DeepSeek Vision 接受的格式（其余如 svg / avif / bmp 需先转码）→ MIME */
-const AI_IMAGE_MIME: Record<string, string> = {
-  jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', gif: 'image/gif', webp: 'image/webp',
-};
-
-/** 单图字节上限 32 MiB（DeepSeek Vision 文档口径）；超限应在调用方压缩后再发 */
-export const AI_IMAGE_MAX_BYTES = 32 * 1024 * 1024;
-
-/** 路径 / 文件名 → 受支持的图片 MIME；非支持格式返回 null（调用方据此提示或转码） */
-export function imageMimeOfPath(path: string): string | null {
-  const ext = String(path || '').split('.').pop()?.toLowerCase() || '';
-  return AI_IMAGE_MIME[ext] || null;
-}
-
-/**
- * 受支持的图片 MIME → 落盘扩展名（`image/jpeg` → `jpg`）；非支持 MIME 返回 null。
- * `imageMimeOfPath` 的逆函数：图片本体落盘（issue 312 图版）时需要按 MIME 定名。
- */
-export function imageExtOfMime(mime: string): string | null {
-  const m = String(mime || '').toLowerCase();
-  for (const [ext, known] of Object.entries(AI_IMAGE_MIME)) {
-    if (known === m && ext !== 'jpeg') return ext; // jpeg 归一到 jpg（同一个 MIME 的两个别名，取短名）
-  }
-  return null;
-}
-
-/**
- * 图片字节 → data URL。本地图唯一可行的投喂方式（DeepSeek 只收公网 https 或 base64）。
- * 分块 Base64 编码走 crypto.toBase64 单源（架#7：原内联循环与 crypto 重复实现收编）；
- * 空图与超 32 MiB 直接抛错（由调用方决定压缩还是换图）。
- */
-export function imageDataUrl(bytes: ArrayBuffer | Uint8Array, mime: string): string {
-  const u8 = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
-  if (u8.byteLength === 0) throw new Error(t('ai.error.emptyImage'));
-  if (u8.byteLength > AI_IMAGE_MAX_BYTES) {
-    throw new Error(t('ai.error.imageTooLarge', { size: Math.round(u8.byteLength / 1024 / 1024), max: AI_IMAGE_MAX_BYTES / 1024 / 1024 }));
-  }
-  return `data:${mime};base64,${toBase64(u8)}`;
-}
 
 /**
  * 用户消息内容体：纯文本 → 字符串（旧报文不变）；带图 → 多模态数组（文本在前、图在后；
