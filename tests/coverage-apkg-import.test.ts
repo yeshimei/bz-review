@@ -59,8 +59,8 @@ const app = {
 } as never;
 const dm = { loadItems: async () => [], addCards: vi.fn(async () => ({ added: 1, skipped: 0, rejected: 0, keys: ['k1'], overLimitMessage: '超额' })) } as never;
 
-const flush = async (): Promise<void> => {
-  await new Promise((r) => setTimeout(r, 30));
+const flush = async (ms = 30): Promise<void> => {
+  await new Promise((r) => setTimeout(r, ms));
   await Promise.resolve();
 };
 const act = (name: string): HTMLElement | undefined => Array.from(document.querySelectorAll<HTMLElement>('[data-act]')).find((e) => e.dataset.act === name);
@@ -139,6 +139,7 @@ describe('APKG 导入 · 预览与写盘', () => {
     expect((dm as any).addCards).toHaveBeenCalled();
     expect(document.body.textContent).toContain('完成');
     act('apkg-done')?.click();
+    await flush(300);
   });
 
   it('勾并名后预览显示合并牌组', async () => {
