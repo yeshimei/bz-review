@@ -9,7 +9,7 @@
     <a href="https://github.com/yeshimei/bz-review/releases/latest"><img src="https://img.shields.io/github/v/release/yeshimei/bz-review?style=flat-square&label=VERSION&labelColor=1f1f1e&color=6a6861" alt="版本"></a>
     <a href="https://github.com/yeshimei/bz-review/releases"><img src="https://img.shields.io/github/downloads/yeshimei/bz-review/total?style=flat-square&label=DOWNLOADS&labelColor=1f1f1e&color=6d8795" alt="下载量"></a>
     <img src="https://img.shields.io/badge/PLATFORM-DESKTOP%20%2B%20MOBILE-5f7f57?style=flat-square&labelColor=1f1f1e" alt="桌面 + 移动">
-    <a href="LICENSE"><img src="https://img.shields.io/github/license/yeshimei/bz-review?style=flat-square&label=LICENSE&labelColor=1f1f1e&color=5f7f57" alt="MIT"></a>
+    <a href="LICENSE"><img src="https://img.shields.io/github/license/yeshimei/bz-review?style=flat-square&label=LICENSE&labelColor=1f1f1e&color=5f7f57" alt="GPL-3.0"></a>
   </p>
 
   <p>
@@ -243,7 +243,7 @@
 
 ## 许可
 
-本项目以 [MIT](LICENSE) 许可发布。
+本项目以 [GPL-3.0](LICENSE) 许可发布。
 
 ---
 
@@ -262,7 +262,7 @@
     <a href="https://github.com/yeshimei/bz-review/releases/latest"><img src="https://img.shields.io/github/v/release/yeshimei/bz-review?style=flat-square&label=VERSION&labelColor=1f1f1e&color=6a6861" alt="Version"></a>
     <a href="https://github.com/yeshimei/bz-review/releases"><img src="https://img.shields.io/github/downloads/yeshimei/bz-review/total?style=flat-square&label=DOWNLOADS&labelColor=1f1f1e&color=6d8795" alt="Downloads"></a>
     <img src="https://img.shields.io/badge/PLATFORM-DESKTOP%20%2B%20MOBILE-5f7f57?style=flat-square&labelColor=1f1f1e" alt="Desktop + mobile">
-    <a href="LICENSE"><img src="https://img.shields.io/github/license/yeshimei/bz-review?style=flat-square&label=LICENSE&labelColor=1f1f1e&color=5f7f57" alt="MIT"></a>
+    <a href="LICENSE"><img src="https://img.shields.io/github/license/yeshimei/bz-review?style=flat-square&label=LICENSE&labelColor=1f1f1e&color=5f7f57" alt="GPL-3.0"></a>
   </p>
 
   <p>
@@ -383,4 +383,4 @@ No account is needed. Your notes, settings and data stay in your own vault. A fe
 
 ### License
 
-Released under the [MIT](LICENSE) license.
+Released under the [GPL-3.0](LICENSE) license.
