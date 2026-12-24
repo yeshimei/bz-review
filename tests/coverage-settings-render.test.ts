@@ -21,6 +21,7 @@ import {
   type SettingsSchema,
 } from '../src/core/settings-schema';
 import { reviewSettingsSchema } from '../src/review/settings-schema';
+import { t } from '../src/i18n';
 
 const save = vi.fn(async () => undefined);
 
@@ -162,6 +163,43 @@ describe('core 设置渲染器 · 全行型', () => {
     expect(document.body.querySelectorAll('.setting-item').length).toBeGreaterThan(10);
     handle.refresh();
     await Promise.resolve();
+  });
+});
+
+describe('做题卡设置组（review 第 3、9、10 条）', () => {
+  const quizPlan = () => reviewSettingsSchema({ app: {} as never, dataManager: anyManager() }).groups.find((g) => g.name === '做题卡')!;
+
+  it('打乱出题顺序 / 打乱选项顺序 / 复习时显示的题目 都是独立行，不受「用做题测难度」控制', () => {
+    const rows = quizPlan().rows as any[];
+    const shuffle = rows.find((r) => r.type === 'toggle' && 'key' in r.binding && r.binding.key === 'shuffleQuestions');
+    const shuffleOpts = rows.find((r) => r.type === 'toggle' && 'key' in r.binding && r.binding.key === 'shuffleOptions');
+    const scope = rows.find((r) => r.name === t('settings.quiz.reviewScope'));
+    for (const row of [shuffle, shuffleOpts, scope]) {
+      expect(row).toBeTruthy();
+      expect(row!.isChild).not.toBe(true);
+      expect(row!.visibleWhen).toBeUndefined();
+    }
+  });
+
+  it('关掉「用做题测难度」时，三条独立行仍然显示', () => {
+    setSettingsProvider(() => ({ ...settings(), forceQuizForReview: false }));
+    const schema = reviewSettingsSchema({ app: {} as never, dataManager: anyManager() });
+    const handle = renderSettingsInto(document.body, schema);
+    const text = document.body.textContent ?? '';
+    expect(text).toContain(t('settings.quiz.shuffle'));
+    expect(text).toContain(t('settings.quiz.shuffleOptions'));
+    expect(text).toContain(t('settings.quiz.reviewScope'));
+    handle.refresh();
+  });
+
+  it('帮助与描述文案口径统一：forceHelp 不再把打乱写成子项，三条设置描述都提三种做题方式', () => {
+    expect(t('settings.quiz.forceHelp')).not.toContain('打乱');
+    for (const key of ['settings.quiz.shuffleDesc', 'settings.quiz.shuffleOptionsDesc', 'settings.quiz.reviewScopeDesc']) {
+      const text = t(key);
+      expect(text).toContain('做题卡');
+      expect(text).toContain('做题冲刺');
+      expect(text).toContain('做题练习');
+    }
   });
 });
 

@@ -28,6 +28,9 @@ import { tryGetSettings } from '../core/settings-provider';
 import type { ReviewItem } from './data';
 import type { QuizQuestion } from './quiz-core/manager';
 import { originOfQuestion, shuffleQuizOptions } from './quiz-option-shuffle';
+import {
+  pickRoundQuestions, reviewBatchForScope, shuffleQuestionOrder, type QuizReviewScope,
+} from './quiz-panel-round';
 import { gradeQuizPick } from './quiz-core/grading';
 import type { QuizMasterUI } from './quiz-core/session';
 import { ratingName, t } from '../i18n'; // 评级名与文案单一来源（「简单」与评级条/统计一致）
@@ -352,8 +355,16 @@ export class SprintSession {
       await this.runNext();
       return;
     }
-    // 打乱选项顺序（2026-12-24 作者定，默认开）：展示副本，答对出库仍按原题匹配
-    const shuffled = shuffleQuizOptions(questions, tryGetSettings().shuffleOptions !== false);
+    /* 三项做题设置对三种做题方式（做题卡 / 做题冲刺 / 做题练习）同口径（review 第 1、2 条）：
+       - 复习时显示的题目（quizReviewScope）：half = 洗牌取一半（向上取整），all = 全部；
+       - 打乱出题顺序（shuffleQuestions，默认开）：洗牌题序；
+       - 打乱选项顺序（shuffleOptions，默认开）：展示副本重排选项并重映射正确项。 */
+    const st = tryGetSettings();
+    const scope: QuizReviewScope = st.quizReviewScope === 'half' ? 'half' : 'all';
+    const picked = pickRoundQuestions(questions, reviewBatchForScope(scope));
+    const ordered = shuffleQuestionOrder(picked, st.shuffleQuestions !== false);
+    // 打乱选项顺序：展示副本，答对出库仍按原题匹配
+    const shuffled = shuffleQuizOptions(ordered, st.shuffleOptions !== false);
     entry.questions = shuffled;
     this.q = {
       list: shuffled.slice(),

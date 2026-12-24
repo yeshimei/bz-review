@@ -1077,7 +1077,9 @@ export function reviewSettingsSchema(deps: { app: App; dataManager: ReviewDataMa
             visibleWhen: (s) => s.forceQuizForReview === true,
             isChild: true,
           },
-          { type: 'toggle', name: t('settings.quiz.shuffle'), desc: t('settings.quiz.shuffleDesc'), binding: { key: 'shuffleQuestions' }, visibleWhen: (s) => s.forceQuizForReview === true, isChild: true },
+          /* review 第 3 条（2026-12-24）：打乱出题顺序实际也管做题练习与做题卡（不只「用做题测难度」），
+             挪成独立行——不再挂 isChild / visibleWhen，关掉「用做题测难度」也照常显示可改。 */
+          { type: 'toggle', name: t('settings.quiz.shuffle'), desc: t('settings.quiz.shuffleDesc'), binding: { key: 'shuffleQuestions' } },
           /* 2026-12-24 作者定：打乱每道选择题的选项顺序，默认开。三处做题（做题卡 / 做题冲刺 /
              做题练习）都生效，不是「用做题测难度」的子项——不开测难度也能用做题练习。 */
           { type: 'toggle', name: t('settings.quiz.shuffleOptions'), desc: t('settings.quiz.shuffleOptionsDesc'), binding: { key: 'shuffleOptions' } },

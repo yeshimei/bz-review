@@ -68,8 +68,9 @@ beforeEach(() => {
   document.body.innerHTML = '';
   noticeFn.mockReset();
   dialog.mockReset().mockResolvedValue('cancel');
-  // 原有用例按「选项不打乱」的索引口径写：钉住关；选项打乱的用例在各自 it 里再打开
-  setSettingsProvider(() => ({ ...DEFAULT_SETTINGS, shuffleOptions: false }));
+  // 原有用例按「选项不打乱、题序不打乱、全部题量」的口径写：钉住关；
+  // 选项打乱 / 题序打乱 / 一半题量的用例在各自 it 里再打开
+  setSettingsProvider(() => ({ ...DEFAULT_SETTINGS, shuffleOptions: false, shuffleQuestions: false, quizReviewScope: 'all' }));
 });
 
 describe('冲刺 · 评级与基础流程', () => {
@@ -330,6 +331,70 @@ describe('冲刺 · 选项打乱（2026-12-24）', () => {
     await flush();
     const texts = Array.from(document.querySelectorAll('.bzrv-sprint-opt .t')).map((el) => el.textContent);
     expect(texts).toEqual(['氧气', '氮气']);
+    s.destroy();
+    await p;
+  });
+});
+
+// review 第 1、2 条（2026-12-24）：做题冲刺也吃「打乱出题顺序」与「复习时显示的题目（一半）」
+describe('冲刺 · 题序打乱与一半题量', () => {
+  const three = () => [
+    quizQ('q1', ['a', 'b'], [0]),
+    quizQ('q2', ['a', 'b'], [0]),
+    quizQ('q3', ['a', 'b'], [0]),
+  ];
+
+  it('打乱出题顺序默认开：题序按洗牌结果展示', async () => {
+    setSettingsProvider(() => ({ ...DEFAULT_SETTINGS, shuffleOptions: false }));
+    const rand = vi.spyOn(Math, 'random').mockReturnValue(0);
+    try {
+      const opts = base([item('a')], { fetchQuestions: vi.fn(async () => three()) });
+      const s = new SprintSession(opts);
+      const p = s.start();
+      await flush();
+      // 3 题 rand=0 → [q2, q3, q1]
+      expect(s.current?.questions.map((q: QuizQuestion) => q.question)).toEqual(['q2', 'q3', 'q1']);
+      expect(document.querySelector('.bzrv-sprint-qtext')?.textContent).toBe('q2');
+      s.destroy();
+      await p;
+    } finally {
+      rand.mockRestore();
+    }
+  });
+
+  it('打乱出题顺序关：题序保持', async () => {
+    setSettingsProvider(() => ({ ...DEFAULT_SETTINGS, shuffleOptions: false, shuffleQuestions: false, quizReviewScope: 'all' }));
+    const opts = base([item('a')], { fetchQuestions: vi.fn(async () => three()) });
+    const s = new SprintSession(opts);
+    const p = s.start();
+    await flush();
+    expect(s.current?.questions.map((q: QuizQuestion) => q.question)).toEqual(['q1', 'q2', 'q3']);
+    s.destroy();
+    await p;
+  });
+
+  it('复习时显示的题目=一半：4 题只做 2 题，题号显示 1/2', async () => {
+    setSettingsProvider(() => ({ ...DEFAULT_SETTINGS, shuffleOptions: false, shuffleQuestions: false, quizReviewScope: 'half' }));
+    const four = [...three(), quizQ('q4', ['a', 'b'], [0])];
+    const opts = base([item('a')], { fetchQuestions: vi.fn(async () => four) });
+    const s = new SprintSession(opts);
+    const p = s.start();
+    await flush();
+    expect(s.current?.questions).toHaveLength(2);
+    expect(document.querySelector('.bzrv-sprint-progress')?.textContent).toBe('1/2');
+    s.destroy();
+    await p;
+  });
+
+  it('复习时显示的题目=全部（默认）：4 题全做', async () => {
+    setSettingsProvider(() => ({ ...DEFAULT_SETTINGS, shuffleOptions: false, shuffleQuestions: false }));
+    const four = [...three(), quizQ('q4', ['a', 'b'], [0])];
+    const opts = base([item('a')], { fetchQuestions: vi.fn(async () => four) });
+    const s = new SprintSession(opts);
+    const p = s.start();
+    await flush();
+    expect(s.current?.questions).toHaveLength(4);
+    expect(document.querySelector('.bzrv-sprint-progress')?.textContent).toBe('1/4');
     s.destroy();
     await p;
   });

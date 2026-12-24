@@ -166,3 +166,50 @@ describe('做题会话 · 选项打乱（2026-12-24）', () => {
     ui.close();
   });
 });
+
+// review 第 4、5 条（2026-12-24）：鼠标点过选项/提交后焦点留在按钮上，键盘不能失灵
+describe('做题练习 · 按钮焦点下的键盘', () => {
+  it('多选：鼠标点选项后按字母仍能选，Enter 能提交并进下一题', async () => {
+    const ui = new QuizMasterUI();
+    const done = vi.fn();
+    ui.startReviewSession({ questions: [q({ correctIndices: [0, 2], explain: '两个都对' })], onComplete: done });
+    const opt0 = document.querySelector<HTMLElement>('.quiz-option-btn[data-index="0"]')!;
+    opt0.focus();
+    opt0.click(); // 选中 0，焦点留在按钮上
+    expect(opt0.classList.contains('selected')).toBe(true);
+    // 焦点还在 opt0 上按 C → 选中 index 2
+    opt0.dispatchEvent(new KeyboardEvent('keydown', { key: 'c', bubbles: true }));
+    expect(document.querySelector('.quiz-option-btn[data-index="2"]')?.classList.contains('selected')).toBe(true);
+    // Enter 提交（不是原生点回 opt0 取消选中）
+    opt0.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    expect(document.querySelector('.quiz-option-btn[data-index="0"]')?.classList.contains('correct')).toBe(true);
+    expect(ui.popup?.querySelector('.quiz-next-btn')).toBeTruthy();
+    // 焦点仍在按钮上：再按 Enter 进下一题（单题 → 结算）
+    opt0.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    expect(done).toHaveBeenCalledWith(expect.objectContaining({ correct: 1, total: 1 }));
+    ui.close();
+  });
+
+  it('单选答错：鼠标点选项后焦点在按钮上，按 Enter 进下一题', async () => {
+    const ui = new QuizMasterUI();
+    const done = vi.fn();
+    ui.startReviewSession({ questions: [q({ correctIndices: [1], explain: undefined })], onComplete: done });
+    const opt0 = document.querySelector<HTMLElement>('.quiz-option-btn[data-index="0"]')!;
+    opt0.focus();
+    opt0.click();
+    expect(opt0.classList.contains('wrong')).toBe(true);
+    opt0.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    expect(done).toHaveBeenCalledWith(expect.objectContaining({ wrong: 1, total: 1 }));
+    ui.close();
+  });
+
+  it('输入框聚焦时仍不劫持', () => {
+    const ui = new QuizMasterUI();
+    ui.startReviewSession({ questions: [q({ explain: '解析' })], onComplete: vi.fn() });
+    const input = document.createElement('input');
+    document.body.appendChild(input);
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: '1', bubbles: true }));
+    expect(document.querySelector('.quiz-option-btn[data-index="0"]')?.classList.contains('correct')).toBe(false);
+    ui.close();
+  });
+});

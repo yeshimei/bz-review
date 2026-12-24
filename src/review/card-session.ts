@@ -615,10 +615,13 @@ export class CardSession {
       return;
     }
     if (round.picked === null) {
+      /* review 第 4 条（2026-12-24）：1-4 与 A-D 都能选选项，与做题练习/做题冲刺同一键位口径
+         （做题练习底注「键位与做题卡一致：1-4 / A-D 选择」不再说空话）。 */
       const n = Number(e.key);
-      if (n >= 1 && n <= 4) {
+      const idx = n >= 1 && n <= 4 ? n - 1 : ['a', 'b', 'c', 'd'].indexOf(e.key.toLowerCase());
+      if (idx >= 0 && idx <= 3) {
         e.preventDefault();
-        this.pickOption(n - 1);
+        this.pickOption(idx);
         return;
       }
       /* 多选题：Enter 提交已勾选的选项 */

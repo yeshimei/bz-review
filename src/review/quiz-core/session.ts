@@ -369,7 +369,13 @@ export class QuizMasterUI {
 
   /**
    * ticket 141：做题键盘快捷键（1-4/A-D 选择、Enter 提交/下一题）。
-   * 焦点在按钮/输入框上时原生行为优先（防 Enter 双触发）；ESC 不在此处理（escManager 层级）。
+   * review 第 5 条（2026-12-24）：原来焦点落在任何 BUTTON 上就整段放行——做题练习里用鼠标
+   * 点过选项 / 提交 / 下一题后焦点留在按钮上，1-4/A-D/Enter 全失效。现在只有「弹窗外」的
+   * 按钮（比如放弃确认框）交还原生；题面弹窗里的按钮由本路由接管：
+   *  - 1-4 / A-D 照常选选项（已答的选项带 disabled 类，不会重复作答）；
+   *  - Enter 优先点「提交」再点「下一题」并 preventDefault，避免原生 click 又去点回
+   *    当前聚焦的选项（多选会被取消选中）或双触发提交。
+   * 输入框 / 文本域 / 可编辑区仍不劫持；ESC 不在此处理（escManager 层级）。
    */
   private _bindKeyboard(): void {
     this._unbindKeyboard();
@@ -378,24 +384,29 @@ export class QuizMasterUI {
       if (this.confirming) return;
       if (!this.mask || !this.mask.isConnected) return;
       const target = e.target as HTMLElement | null;
-      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'BUTTON')) return;
+      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) return;
+      const isButton = !!target && target.tagName === 'BUTTON';
+      const inPopup = !!(isButton && target && this.popup?.contains(target));
+      if (isButton && !inPopup) return;
+      const clickIfReady = (sel: string): boolean => {
+        const el = this.popup?.querySelector<HTMLButtonElement>(sel);
+        if (!el || el.disabled) return false;
+        el.click();
+        return true;
+      };
       const keys = ['1', '2', '3', '4'];
       const letters = ['a', 'b', 'c', 'd'];
       const key = e.key.toLowerCase();
       const idx = keys.includes(key) ? keys.indexOf(key) : letters.indexOf(key);
       if (idx >= 0 && idx <= 3) {
+        if (inPopup) e.preventDefault();
         const btn = this.popup?.querySelector<HTMLElement>(`.quiz-option-btn[data-index="${idx}"]`);
         if (btn && !btn.classList.contains('disabled')) btn.click();
         return;
       }
       if (e.key === 'Enter') {
-        const submit = this.popup?.querySelector<HTMLButtonElement>('.quiz-submit-btn');
-        if (submit && !submit.disabled) {
-          submit.click();
-          return;
-        }
-        const next = this.popup?.querySelector<HTMLButtonElement>('.quiz-next-btn');
-        if (next && !next.disabled) next.click();
+        // 提交优先 → 下一题；两个都点不到（如单选未选）才放行原生行为
+        if (clickIfReady('.quiz-submit-btn') || clickIfReady('.quiz-next-btn')) e.preventDefault();
       }
     };
     document.addEventListener('keydown', this._keyHandler);

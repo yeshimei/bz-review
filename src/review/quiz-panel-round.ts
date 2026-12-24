@@ -15,17 +15,25 @@ export function reviewBatchForScope(scope: QuizReviewScope): number {
   return scope === 'half' ? -1 : 0;
 }
 
+/** 打乱题序（Fisher-Yates，返回新数组）：关 → 保持原顺序；开 → 洗牌顺序。
+ *  做题冲刺与做题练习共用「打乱出题顺序」语义（review 第 1 条）。 */
+export function shuffleQuestionOrder<T>(list: readonly T[], on: boolean, rand: () => number = Math.random): T[] {
+  const arr = Array.from(list);
+  if (!on) return arr;
+  for (let i = arr.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(rand() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
+
 export function pickRoundQuestions(
   all: QuizQuestion[],
   batch: number,
   rand: () => number = Math.random,
 ): QuizQuestion[] {
   if (batch === -1) {
-    const shuffled = Array.from(all);
-    for (let i = shuffled.length - 1; i > 0; i -= 1) {
-      const j = Math.floor(rand() * (i + 1));
-      [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
-    }
+    const shuffled = shuffleQuestionOrder(all, true, rand);
     const k = shuffled.length ? Math.max(1, Math.ceil(shuffled.length / 2)) : 0;
     return shuffled.slice(0, k);
   }

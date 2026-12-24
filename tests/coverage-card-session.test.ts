@@ -272,6 +272,34 @@ describe('卡片会话 · 选项打乱（2026-12-24）', () => {
   });
 });
 
+describe('卡片会话 · A-D 键选选项（review 第 4 条）', () => {
+  it('A-D 与 1-4 一致选中对应选项（大小写都认）', async () => {
+    setSettingsProvider(() => ({ ...DEFAULT_SETTINGS, reviewRatingKeys: '1234', reviewSpeak: true, shuffleQuestions: false, shuffleOptions: false }));
+    const questions = [
+      { question: '第一题', options: ['甲', '乙', '丙', '丁'], correctIndices: [1] },
+      { question: '第二题', options: ['甲', '乙', '丙', '丁'], correctIndices: [2] },
+    ];
+    const it = item({ card: { key: 'k', bookTitle: '书', text: '正文', mode: 'quiz' } as never });
+    const s = new CardSession({
+      app: {} as never, host: host(), queue: [it], mode: 'quiz', ratio: 1, onRate: vi.fn(async () => undefined), onExit: vi.fn(),
+      loadQuiz: async () => questions,
+    });
+    s.start();
+    await flush();
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'b', bubbles: true }));
+    await flush();
+    let opts = Array.from(document.querySelectorAll<HTMLElement>('.bzrv-cs-opt'));
+    expect(opts[1].classList.contains('correct')).toBe(true);
+    click('[data-act="next"]');
+    await flush();
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'C', bubbles: true }));
+    await flush();
+    opts = Array.from(document.querySelectorAll<HTMLElement>('.bzrv-cs-opt'));
+    expect(opts[2].classList.contains('correct')).toBe(true);
+    s.destroy();
+  });
+});
+
 describe('卡片会话 · 做题完成阶段评级键（2026-12-24 回归）', () => {
   function setup(ratingKeys = '1234') {
     setSettingsProvider(() => ({ ...DEFAULT_SETTINGS, reviewRatingKeys: ratingKeys, reviewSpeak: true, shuffleQuestions: false, shuffleOptions: false }));

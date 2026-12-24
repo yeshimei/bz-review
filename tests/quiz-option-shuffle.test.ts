@@ -86,3 +86,43 @@ describe('选项打乱 · 纯函数', () => {
     expect(DEFAULT_SETTINGS.shuffleOptions).toBe(true);
   });
 });
+
+// review 第 6 条（2026-12-24）：存量解析按字母/位次指选项，打乱后对不上 → 这类题保持原选项顺序
+describe('选项打乱 · 解析用字母/位次指选项的题不打乱', () => {
+  const refExplains = [
+    '所以 D 错。',
+    '故 C 正确，A、B 都错。',
+    '选项 B 正确，选项 C 错误。',
+    '第 3、4 项与原文相反。',
+    '第2项与原文不符。',
+    'Option B is wrong.',
+    'The answer is C because D is false.',
+  ];
+  for (const explain of refExplains) {
+    it(`解析指代选项 → 保持原顺序：${explain}`, () => {
+      const src = q({ explain });
+      const out = shuffleQuestionOptions(src, () => 0);
+      expect(out).toBe(src);
+      expect(out.options).toEqual(['甲', '乙', '丙', '丁']);
+      expect(out.correctIndices).toEqual([0]);
+    });
+  }
+
+  it('解析不指代选项（含维生素D、DNA 这类词）→ 正常打乱', () => {
+    for (const explain of ['维生素D有助于钙吸收。', 'DNA 主要分布在细胞核内。', '光合作用把光能转成化学能。']) {
+      const src = q({ explain });
+      const out = shuffleQuestionOptions(src, () => 0);
+      expect(out).not.toBe(src);
+      expect(out.options).toEqual(['乙', '丙', '丁', '甲']);
+    }
+  });
+
+  it('shuffleQuizOptions 整份题单：旧解析题保留原引用，其余题照常打乱', () => {
+    const legacy = q({ question: '旧题', explain: '所以 D 错。' });
+    const fresh = q({ question: '新题', explain: '光能转成化学能。' });
+    const out = shuffleQuizOptions([legacy, fresh], true, () => 0);
+    expect(out[0]).toBe(legacy);
+    expect(out[1]).not.toBe(fresh);
+    expect(out[1].options).toEqual(['乙', '丙', '丁', '甲']);
+  });
+});
