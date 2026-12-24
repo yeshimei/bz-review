@@ -221,8 +221,10 @@ export default interface BzSettings {
   questionsPerNote: string;
   /** 做题家：四选一（关闭则填空） */
   enableMultipleChoice: boolean;
-  /** 做题家：每次打乱选项顺序 */
+  /** 做题家：每次打乱出题顺序 */
   shuffleQuestions: boolean;
+  /** 做题家：打乱每道选择题的选项顺序（2026-12-24 作者定，默认开） */
+  shuffleOptions: boolean;
   /** 做题家：出题难度 */
   difficulty: string;
   /**
@@ -340,6 +342,7 @@ export const DEFAULT_SETTINGS: BzSettings = {
   questionsPerNote: '0',
   enableMultipleChoice: true,
   shuffleQuestions: true,
+  shuffleOptions: true,
   difficulty: 'medium',
   /* 默认复习会话带上全部题目；需要刷一半时再切「一半」 */
   quizReviewScope: 'all',

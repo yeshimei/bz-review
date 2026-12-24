@@ -29,7 +29,7 @@ const app = {
 beforeEach(() => {
   document.body.innerHTML = '';
   setApp(app as never);
-  QuizMasterUI.settings = { shuffleQuestions: false, enableMultipleChoice: true };
+  QuizMasterUI.settings = { shuffleQuestions: false, enableMultipleChoice: true, shuffleOptions: false };
 });
 
 describe('做题会话 · QuizMasterUI 全链路', () => {
@@ -126,5 +126,43 @@ describe('做题会话 · QuizMasterUI 全链路', () => {
     document.querySelector<HTMLElement>('.quiz-option-btn[data-index="0"]')!.click();
     ui.close();
     expect(done).toHaveBeenCalledWith(expect.objectContaining({ correct: 1 }));
+  });
+});
+
+describe('做题会话 · 选项打乱（2026-12-24）', () => {
+  it('开：选项按打乱后的顺序展示，正确项重映射后判对，答对出库按原题匹配', async () => {
+    const rand = vi.spyOn(Math, 'random').mockReturnValue(0);
+    try {
+      QuizMasterUI.settings = { shuffleQuestions: false, enableMultipleChoice: true, shuffleOptions: true };
+      const ui = new QuizMasterUI();
+      const done = vi.fn();
+      const question = q({ notePath: 'notes/biology.md' });
+      const removeSpy = vi.spyOn(ui.manager, 'removeQuestion').mockResolvedValue(undefined);
+      ui.startReviewSession({ questions: [question], onComplete: done });
+      const texts = Array.from(document.querySelectorAll('.bzrv-quiz-option-text')).map((el) => el.textContent);
+      expect(texts).toEqual(['水', '二氧化碳', '氧气', '光能']);
+      // 「光能」被挪到第 4 位（index 3）
+      const btn = document.querySelector<HTMLElement>('.quiz-option-btn[data-index="3"]')!;
+      btn.click();
+      expect(btn.classList.contains('correct')).toBe(true);
+      // 出库仍按原题（未打乱的 options / correctIndices）匹配
+      expect(removeSpy).toHaveBeenCalledWith(app, 'notes/biology.md', {
+        question: question.question,
+        options: question.options,
+        correctIndices: question.correctIndices,
+      });
+      expect(question.options).toEqual(['光能', '水', '二氧化碳', '氧气']);
+      ui.close();
+    } finally {
+      rand.mockRestore();
+    }
+  });
+
+  it('关：选项按题库原顺序展示', async () => {
+    const ui = new QuizMasterUI();
+    ui.startReviewSession({ questions: [q()], onComplete: vi.fn() });
+    const texts = Array.from(document.querySelectorAll('.bzrv-quiz-option-text')).map((el) => el.textContent);
+    expect(texts).toEqual(['光能', '水', '二氧化碳', '氧气']);
+    ui.close();
   });
 });

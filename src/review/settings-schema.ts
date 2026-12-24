@@ -1078,6 +1078,9 @@ export function reviewSettingsSchema(deps: { app: App; dataManager: ReviewDataMa
             isChild: true,
           },
           { type: 'toggle', name: t('settings.quiz.shuffle'), desc: t('settings.quiz.shuffleDesc'), binding: { key: 'shuffleQuestions' }, visibleWhen: (s) => s.forceQuizForReview === true, isChild: true },
+          /* 2026-12-24 作者定：打乱每道选择题的选项顺序，默认开。三处做题（做题卡 / 做题冲刺 /
+             做题练习）都生效，不是「用做题测难度」的子项——不开测难度也能用做题练习。 */
+          { type: 'toggle', name: t('settings.quiz.shuffleOptions'), desc: t('settings.quiz.shuffleOptionsDesc'), binding: { key: 'shuffleOptions' } },
           {
             type: 'select',
             name: t('settings.quiz.difficulty'),

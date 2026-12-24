@@ -24,8 +24,10 @@ import { notice, notifyActionError, beginNoticeMute } from '../core/notice';
 import { openFlowDialog } from '../core/flow-dialog';
 import { mountIcons } from '../core/ui';
 import { escManager } from '../core/esc-manager';
+import { tryGetSettings } from '../core/settings-provider';
 import type { ReviewItem } from './data';
 import type { QuizQuestion } from './quiz-core/manager';
+import { originOfQuestion, shuffleQuizOptions } from './quiz-option-shuffle';
 import { gradeQuizPick } from './quiz-core/grading';
 import type { QuizMasterUI } from './quiz-core/session';
 import { ratingName, t } from '../i18n'; // 评级名与文案单一来源（「简单」与评级条/统计一致）
@@ -350,16 +352,18 @@ export class SprintSession {
       await this.runNext();
       return;
     }
-    entry.questions = questions;
+    // 打乱选项顺序（2026-12-24 作者定，默认开）：展示副本，答对出库仍按原题匹配
+    const shuffled = shuffleQuizOptions(questions, tryGetSettings().shuffleOptions !== false);
+    entry.questions = shuffled;
     this.q = {
-      list: questions.slice(),
-      cur: questions[0] ?? null,
+      list: shuffled.slice(),
+      cur: shuffled[0] ?? null,
       answered: false,
       sel: new Set(),
       lastCorrect: false,
-      single: questions[0]?.correctIndices.length === 1,
+      single: shuffled[0]?.correctIndices.length === 1,
       doneCount: 0,
-      totalCount: questions.length,
+      totalCount: shuffled.length,
     };
     this.renderQuestion();
   }
@@ -488,11 +492,13 @@ export class SprintSession {
   private async removeQuestionPersist(q: QuizQuestion): Promise<void> {
     const quiz = this.opts.quiz;
     if (!quiz || !q.notePath) return;
+    // 选项可能被「打乱选项顺序」重排过：删题要拿原题（options / correctIndices 原样）去匹配
+    const src = originOfQuestion(q);
     try {
       await quiz.manager.removeQuestion(this.opts.app, q.notePath, {
-        question: q.question,
-        options: q.options,
-        correctIndices: q.correctIndices,
+        question: src.question,
+        options: src.options,
+        correctIndices: src.correctIndices,
       });
     } catch (e) {
       // C9：动作失败提示单源（core/notice notifyActionError），不再手拼同款文案

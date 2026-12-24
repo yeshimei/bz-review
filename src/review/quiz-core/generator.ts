@@ -60,7 +60,7 @@ export class QuestionGenerator {
 }
 Note: the question type is ${typeHint}, ${countHint}
 ${difficultyHint}
-Every question must carry an explain field: one sentence resolving the correct answer, with the source evidence (a short quote or reference).
+Every question must carry an explain field: one sentence resolving the correct answer, with the source evidence (a short quote or reference). Never refer to an option by its letter or position (such as "D" or "the third option"): option order is shuffled when practising, so quote the option text or the source instead.
 Requirements: test only the content and ideas of the note. Do not ask about the title, filename, author, tags or dates,
 and never make "which note is this from" a question \u2014 it can be answered without knowing anything.
 Note content:
@@ -100,7 +100,7 @@ ${truncated}`;
 }
 注意：题目类型为 ${typeHint}，${countHint}
 ${difficultyHint}
-每题必须带 explain 字段：用一句话解析正确答案，并附原文依据（简短引用或出处）。
+每题必须带 explain 字段：用一句话解析正确答案，并附原文依据（简短引用或出处）。解析里不要用 A/B/C/D 或「第几项」指代选项（做题时选项顺序会被打乱），要指选项就引用它的内容或原文表述。
 出题要求：只考笔记的内容与观点，不要问标题、文件名、作者、标签、日期这类元信息，
 也不要把「这段话出自哪篇笔记」当成考点——那种题不做也能答对，等于白占一道。
 笔记内容：
@@ -189,7 +189,7 @@ ${truncated}`;
 Rules:
 - Type: ${enTypeHint}, ${enCountHint}
 - ${enDifficulty}
-- Every question must carry an explain field: one sentence resolving the answer plus the source evidence
+- Every question must carry an explain field: one sentence resolving the answer plus the source evidence; never refer to an option by letter or position (option order is shuffled), quote the option text or the source instead
 - Test only the content and ideas of the note; do not ask about the title, filename, author, tags or dates (that can be answered without knowing anything)
 - Each JSON key must be the xxx from "===== Note ID: xxx =====" below (the full note path, copied verbatim; do not invent ids like noteId1), one key per note, with the question array as its value
 - Every question has 4 options; correctIndices is the array of correct option indices
@@ -218,7 +218,7 @@ Note content: ${enNotesBlock}`;
 规则：
 - 类型：${typeHint}，${countHint}
 - ${difficultyHint}
-- 每题必须带 explain 字段：一句话解析正确答案并附原文依据
+- 每题必须带 explain 字段：一句话解析正确答案并附原文依据；不要用 A/B/C/D 或「第几项」指代选项（做题时选项顺序会被打乱），要指选项就引用它的内容或原文表述
 - 只考笔记的内容与观点；不要问标题、文件名、作者、标签、日期这类元信息（不做也能答对，白占一道）
 - JSON 的键必须是下方「===== 笔记ID:xxx =====」中的 xxx 本身（完整笔记路径，逐字复制，不要自造编号如 noteId1），每篇笔记一个键，值为该笔记的题目数组
 - 每题4个选项，correctIndices 为正确选项索引数组

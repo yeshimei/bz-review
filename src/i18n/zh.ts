@@ -251,6 +251,8 @@ export const ZH = {
   'settings.quiz.perNoteDesc': '固定每篇笔记出题的数量，0 为自动',
   'settings.quiz.shuffle': '打乱出题顺序',
   'settings.quiz.shuffleDesc': '做题时随机排列题目顺序',
+  'settings.quiz.shuffleOptions': '打乱选项顺序',
+  'settings.quiz.shuffleOptionsDesc': '做题时随机打乱每道题的选项顺序',
   'settings.quiz.difficulty': '出题难度',
   'settings.quiz.difficultyDesc': '控制 AI 出题深浅',
   'settings.quiz.diffRandom': '随机',

@@ -224,3 +224,97 @@ describe('卡片会话 · 挖空/做题/上下文', () => {
     s.destroy();
   });
 });
+
+describe('卡片会话 · 选项打乱（2026-12-24）', () => {
+  it('开：选项顺序打乱，点重映射后的正确项判对', async () => {
+    const rand = vi.spyOn(Math, 'random').mockReturnValue(0);
+    try {
+      setSettingsProvider(() => ({ ...DEFAULT_SETTINGS, reviewRatingKeys: '1234', reviewSpeak: true, shuffleQuestions: false, shuffleOptions: true }));
+      const questions = [{ question: '产物？', options: ['氧气', '氮气'], correctIndices: [0] }];
+      const it = item({ card: { key: 'k', bookTitle: '书', text: '正文', mode: 'quiz' } as never });
+      const s = new CardSession({
+        app: {} as never, host: host(), queue: [it], mode: 'quiz', onRate: vi.fn(async () => undefined), onExit: vi.fn(),
+        loadQuiz: async () => questions,
+      });
+      s.start();
+      await flush();
+      const texts = () => Array.from(document.querySelectorAll('.bzrv-cs-opt .bzrv-cs-opt-t')).map((el) => el.textContent);
+      expect(texts()).toEqual(['氮气', '氧气']);
+      // 正确答案「氧气」被挪到第 2 位（index 1）
+      const opts = Array.from(document.querySelectorAll<HTMLElement>('.bzrv-cs-opt'));
+      opts[1].click();
+      await flush();
+      const after = Array.from(document.querySelectorAll<HTMLElement>('.bzrv-cs-opt'));
+      expect(after[1].classList.contains('correct')).toBe(true);
+      expect(after[0].classList.contains('wrong')).toBe(false);
+      click('[data-act="next"]');
+      await flush();
+      expect(document.querySelector('.bzrv-cs-quiz-done')).toBeTruthy();
+      s.destroy();
+    } finally {
+      rand.mockRestore();
+    }
+  });
+
+  it('关：选项按原顺序展示', async () => {
+    setSettingsProvider(() => ({ ...DEFAULT_SETTINGS, reviewRatingKeys: '1234', reviewSpeak: true, shuffleQuestions: false, shuffleOptions: false }));
+    const questions = [{ question: '产物？', options: ['氧气', '氮气'], correctIndices: [0] }];
+    const it = item({ card: { key: 'k', bookTitle: '书', text: '正文', mode: 'quiz' } as never });
+    const s = new CardSession({
+      app: {} as never, host: host(), queue: [it], mode: 'quiz', onRate: vi.fn(async () => undefined), onExit: vi.fn(),
+      loadQuiz: async () => questions,
+    });
+    s.start();
+    await flush();
+    const texts = Array.from(document.querySelectorAll('.bzrv-cs-opt .bzrv-cs-opt-t')).map((el) => el.textContent);
+    expect(texts).toEqual(['氧气', '氮气']);
+    s.destroy();
+  });
+});
+
+describe('卡片会话 · 做题完成阶段评级键（2026-12-24 回归）', () => {
+  function setup(ratingKeys = '1234') {
+    setSettingsProvider(() => ({ ...DEFAULT_SETTINGS, reviewRatingKeys: ratingKeys, reviewSpeak: true, shuffleQuestions: false, shuffleOptions: false }));
+    const questions = [{ question: '产物？', options: ['氧气', '氮气'], correctIndices: [0] }];
+    const it = item({ card: { key: 'k', bookTitle: '书', text: '正文', mode: 'quiz' } as never });
+    const onRate = vi.fn(async () => undefined);
+    const s = new CardSession({ app: {} as never, host: host(), queue: [it], mode: 'quiz', onRate, onExit: vi.fn(), loadQuiz: async () => questions });
+    return { s, it, onRate };
+  }
+
+  async function toDone(s: CardSession): Promise<void> {
+    s.start();
+    await flush();
+    click('.bzrv-cs-opt');
+    click('[data-act="next"]');
+    await flush();
+  }
+
+  it('全部答完后按 3 直接记「一般」（不再被只认 Enter 的分支吞掉）', async () => {
+    const { s, it, onRate } = setup();
+    await toDone(s);
+    expect(document.querySelector('.bzrv-cs-quiz-done')).toBeTruthy();
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: '3', bubbles: true }));
+    await flush();
+    expect(onRate).toHaveBeenCalledWith(it, 'good');
+    s.destroy();
+  });
+
+  it('自定义评级键同样生效（asdf → d = 一般）', async () => {
+    const { s, it, onRate } = setup('asdf');
+    await toDone(s);
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'd', bubbles: true }));
+    await flush();
+    expect(onRate).toHaveBeenCalledWith(it, 'good');
+    s.destroy();
+  });
+
+  it('Enter 仍按正确率推荐难度结算（全对 → 简单）', async () => {
+    const { s, it, onRate } = setup();
+    await toDone(s);
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    await flush();
+    expect(onRate).toHaveBeenCalledWith(it, 'easy');
+    s.destroy();
+  });
+});

@@ -16,6 +16,7 @@ import { uiIconSpan, mountIcons } from '../../core/ui';
 import { iconSpan } from '../../core/ui/str';
 import { getApp } from '../../core/app';
 import { QuizManager } from './manager';
+import { originOfQuestion, shuffleQuizOptions } from '../quiz-option-shuffle';
 import { QuestionGenerator } from './generator';
 import { gradeQuizPick } from './grading';
 import { escapeHtml } from '../../core/utils';
@@ -32,6 +33,7 @@ interface QuizSettings {
   questionsPerNote?: string;
   difficulty?: string;
   shuffleQuestions?: boolean;
+  shuffleOptions?: boolean;
 }
 
 /** 从未知异常取人话消息（catch 变量收窄为 unknown，不再用 any；
@@ -262,12 +264,15 @@ export class QuizMasterUI {
    * 会话状态（_sessionActive/currentQuestions/计数/onComplete）只允许在本方法内设置，
    * 复习域禁止直接改写——契约化后复习域只需调用本方法与 endReviewSession。
    * 「打乱出题顺序」设置在会话入口生效（原普通模式行为迁移，设置项保留语义不变）。
+   * 「打乱选项顺序」也在入口生效：每题选项重排一次，正确项索引跟着重映射。
    */
   startReviewSession(opts: { questions: QuizQuestion[]; onComplete: ((results: QuizReviewResults) => void) | null }): void {
     this._sessionActive = true;
     this.confirming = false; // U1 防御：上一轮强制 close 时若确认框在途，新会话不复用旧旗标
     const shuffle = QuizMasterUI.settings?.shuffleQuestions !== false;
-    this.currentQuestions = shuffle ? this.shuffleArray([...opts.questions]) : [...opts.questions];
+    const ordered = shuffle ? this.shuffleArray([...opts.questions]) : [...opts.questions];
+    const shuffleOpts = QuizMasterUI.settings?.shuffleOptions !== false;
+    this.currentQuestions = shuffleQuizOptions(ordered, shuffleOpts);
     this.currentIndex = 0;
     this.correctCount = 0;
     this.wrongCount = 0;
@@ -549,8 +554,10 @@ export class QuizMasterUI {
       }
       return;
     }
+    // 选项可能被「打乱选项顺序」重排过：删题要拿原题（options / correctIndices 原样）去匹配
+    const src = originOfQuestion(q);
     this.manager
-      .removeQuestion(app, notePath, { question: q.question, options: q.options, correctIndices: q.correctIndices })
+      .removeQuestion(app, notePath, { question: src.question, options: src.options, correctIndices: src.correctIndices })
       .then(() => {
         this.correctCount++;
         this.currentQuestions.splice(this.currentIndex, 1);

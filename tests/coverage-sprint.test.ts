@@ -20,6 +20,8 @@ vi.mock('../src/review/motion', () => ({
 }));
 
 import { SprintSession, accuracyToRating, CORRECT_JUMP_DELAY_MS } from '../src/review/sprint';
+import { setSettingsProvider } from '../src/core/settings-provider';
+import { DEFAULT_SETTINGS } from '../src/settings';
 import type { ReviewItem } from '../src/review/data';
 import type { QuizQuestion } from '../src/review/quiz-core/manager';
 
@@ -66,6 +68,8 @@ beforeEach(() => {
   document.body.innerHTML = '';
   noticeFn.mockReset();
   dialog.mockReset().mockResolvedValue('cancel');
+  // 原有用例按「选项不打乱」的索引口径写：钉住关；选项打乱的用例在各自 it 里再打开
+  setSettingsProvider(() => ({ ...DEFAULT_SETTINGS, shuffleOptions: false }));
 });
 
 describe('冲刺 · 评级与基础流程', () => {
@@ -282,5 +286,51 @@ describe('冲刺 · 自动跳题', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe('冲刺 · 选项打乱（2026-12-24）', () => {
+  it('开：选项顺序打乱，判分按重映射后的索引；答对出库按原题匹配', async () => {
+    setSettingsProvider(() => ({ ...DEFAULT_SETTINGS, shuffleOptions: true }));
+    const rand = vi.spyOn(Math, 'random').mockReturnValue(0);
+    try {
+      const question = { ...quizQ('产物？', ['氧气', '氮气'], [0], '解析'), notePath: 'notes/a.md' };
+      const removeQuestion = vi.fn(async () => undefined);
+      const opts = base([item('a')], {
+        fetchQuestions: vi.fn(async () => [question]),
+        quiz: { manager: { removeQuestion } },
+      });
+      const s = new SprintSession(opts);
+      const p = s.start();
+      await flush();
+      const texts = Array.from(document.querySelectorAll('.bzrv-sprint-opt .t')).map((el) => el.textContent);
+      expect(texts).toEqual(['氮气', '氧气']);
+      // 正确答案「氧气」在 index 1
+      document.querySelectorAll<HTMLElement>('.bzrv-sprint-opt')[1].click();
+      await flush();
+      expect(removeQuestion).toHaveBeenCalledWith(opts.app, 'notes/a.md', {
+        question: question.question,
+        options: question.options,
+        correctIndices: question.correctIndices,
+      });
+      document.querySelector<HTMLElement>('[data-action="note"]')?.click();
+      await flush();
+      expect(opts.onPassed).toHaveBeenCalled();
+      s.destroy();
+      await p;
+    } finally {
+      rand.mockRestore();
+    }
+  });
+
+  it('关：选项按原顺序展示', async () => {
+    const opts = base([item('a')], { fetchQuestions: vi.fn(async () => [quizQ('产物？', ['氧气', '氮气'], [0], '解析')]) });
+    const s = new SprintSession(opts);
+    const p = s.start();
+    await flush();
+    const texts = Array.from(document.querySelectorAll('.bzrv-sprint-opt .t')).map((el) => el.textContent);
+    expect(texts).toEqual(['氧气', '氮气']);
+    s.destroy();
+    await p;
   });
 });

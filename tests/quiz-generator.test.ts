@@ -45,6 +45,19 @@ describe('buildPrompt', () => {
     expect(p).toContain('medium-difficulty');
     expect(p).toContain('single choice makes up exactly half');
   });
+
+  /* 2026-12-24 打乱选项顺序默认开：解析里按字母/位次指选项会和新顺序对不上 */
+  it('中英提示词都要求解析不按字母/位次指选项', () => {
+    const zh = gen.buildPrompt('笔记', false, 0, 'random');
+    expect(zh).toContain('不要用 A/B/C/D 或「第几项」指代选项');
+    const zhBatch = gen.buildBatchPrompt([{ id: 'a.md', content: '正文' }], false, 0, 'random');
+    expect(zhBatch).toContain('不要用 A/B/C/D 或「第几项」指代选项');
+    setLocale('en');
+    const en = gen.buildPrompt('note', false, 0, 'random');
+    expect(en).toContain('Never refer to an option by its letter or position');
+    const enBatch = gen.buildBatchPrompt([{ id: 'n.md', content: 'c' }], false, 0, 'random');
+    expect(enBatch).toContain('never refer to an option by letter or position');
+  });
 });
 
 describe('buildBatchPrompt', () => {

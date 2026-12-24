@@ -243,6 +243,8 @@ export const EN: Record<MsgKey, string> = {
   'settings.quiz.perNoteDesc': 'Fixed number of questions per note; 0 = automatic',
   'settings.quiz.shuffle': 'Shuffle questions',
   'settings.quiz.shuffleDesc': 'Randomise question order while practising',
+  'settings.quiz.shuffleOptions': 'Shuffle options',
+  'settings.quiz.shuffleOptionsDesc': 'Randomise the order of the options in each question while practising',
   'settings.quiz.difficulty': 'Question difficulty',
   'settings.quiz.difficultyDesc': 'Controls how deep the AI goes',
   'settings.quiz.diffRandom': 'Random',

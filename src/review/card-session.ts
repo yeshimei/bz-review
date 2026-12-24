@@ -22,6 +22,7 @@ import type { Rating } from './fsrs';
 import type { CardMode } from './card-ai';
 import { QUIZ_RATIO, pickCardQuestions } from './card-quiz';
 import type { QuizQuestion } from './quiz-core/manager';
+import { shuffleQuizOptions } from './quiz-option-shuffle';
 import { gradeQuizPick } from './quiz-core/grading';
 import { checkBlanks, renderClozeHtmlParts } from './cloze';
 import { normalizeTemplate, fieldValue } from './card-template';
@@ -535,13 +536,16 @@ export class CardSession {
         this.render();
         return;
       }
+      const s = getSettings();
+      const picked = pickCardQuestions(
+        list,
+        this.opts.ratio ?? QUIZ_RATIO,
+        Math.random,
+        s.shuffleQuestions !== false,
+      );
       this.quiz = {
-        list: pickCardQuestions(
-          list,
-          this.opts.ratio ?? QUIZ_RATIO,
-          Math.random,
-          (getSettings()).shuffleQuestions !== false,
-        ),
+        // 打乱选项顺序（2026-12-24 作者定，默认开）：展示副本，判分用重映射后的正确项
+        list: shuffleQuizOptions(picked, s.shuffleOptions !== false),
         idx: 0,
         correct: 0,
         wrong: 0,
@@ -595,6 +599,15 @@ export class CardSession {
     if (!round) return;
     const done = round.idx >= round.list.length;
     if (done) {
+      /* 全部答完：1-4（或自定义评级键）直接记对应难度；Enter / 空格仍按正确率推荐难度。
+         原来这里只认 Enter / 空格，评级键被这一层截走 → 做题卡完成阶段键盘选不了难度
+         （2026-12-24 作者实测，回归用例见 coverage-card-session.test.ts）。 */
+      const hit = ratingForKey(e.key, (getSettings()).reviewRatingKeys);
+      if (hit) {
+        e.preventDefault();
+        void this.rate(hit);
+        return;
+      }
       if (e.key === 'Enter' || e.key === ' ') {
         e.preventDefault();
         void this.finishQuiz();

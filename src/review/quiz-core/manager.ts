@@ -32,6 +32,8 @@ export interface QuizQuestion {
   explain?: string;
   notePath?: string;
   _index?: number;
+  /** 选项打乱后的展示副本指回原题（答对出库按原题 options / correctIndices 匹配）；仅运行期，不落盘 */
+  _origin?: QuizQuestion;
 }
 
 /** 题目同一性判断（P0-2 稳定定位）：question + options 逐项相等，correctIndices 视为集合 */
