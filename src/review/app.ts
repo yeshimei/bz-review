@@ -327,20 +327,18 @@ export const reviewApp = {
     return dailyLimit > 0 ? sorted.slice(0, dailyLimit) : sorted;
   },
 
-  async markReview(filePath: string, selectedDifficulty: Rating, opts?: { autoPending?: boolean }): Promise<void> {
+  async markReview(filePath: string, selectedDifficulty: Rating, opts?: { autoPending?: boolean; silent?: boolean }): Promise<{ ok: boolean; message?: string }> {
     const app = getApp();
     this.ensure(app);
     const dm = this.dataManager!;
+    const fail = (message: string): { ok: false; message: string } => {
+      if (!opts?.silent) notice(message);
+      return { ok: false, message };
+    };
     const items = await dm.loadItems();
     const item = items.find((i) => i.filePath === filePath);
-    if (!item) {
-      notice(t('app.itemGone'));
-      return;
-    }
-    if (item.completed) {
-      notice(t('app.allDone'));
-      return;
-    }
+    if (!item) return fail(t('app.itemGone'));
+    if (item.completed) return fail(t('app.allDone'));
 
     const rating = selectedDifficulty;
     // FSRS-7 全量调度：三元组 (S_long, S_short, D) + 目标留存率 → 纯函数 scheduleNext。
@@ -458,8 +456,7 @@ export const reviewApp = {
       });
     } catch (e) {
       if (e instanceof ReviewGateRejected) {
-        notice(e.message);
-        return;
+        return fail(e.message);
       }
       throw e;
     }
@@ -468,7 +465,7 @@ export const reviewApp = {
     const finalBefore = outcome.before;
     const fuzzedDays = outcome.fuzzedDays;
     const itemName = outcome.itemName;
-    if (!finalDecision || !finalBefore) return; // updateItem 未触发回调（条目被并发删除等）
+    if (!finalDecision || !finalBefore) return { ok: false, message: '未写入' }; // updateItem 未触发回调（条目被并发删除等）
 
     /* 写盘后排期已变：丢掉 F9 的条目快照，别让紧接着的 vault modify 单文件染色
        拿评级前的 stage/逾期态去画树（下一次单文件刷新会重读，60s 轮询也会补）。 */
@@ -501,6 +498,25 @@ export const reviewApp = {
     } catch {
       /* 面板不在不影响写入 */
     }
+    return { ok: true };
+  },
+
+  /**
+   * 跨插件联动（bz home 工作台）：按卡片 id / filePath 直接评级。
+   * 与面板内评级走同一套 markReview（排期、写盘、撤销栈、通知一致）；
+   * 失败不弹 bz-review 自己的 Notice，把 message 交给调用方展示。
+   */
+  async rateCardById(cardId: string, rating: Rating): Promise<{ ok: boolean; message?: string }> {
+    const app = getApp();
+    this.ensure(app);
+    const dm = this.dataManager;
+    if (!dm) return { ok: false, message: 'bz Review 未就绪' };
+    const id = String(cardId ?? '').trim();
+    if (!id) return { ok: false, message: '未找到目标卡片' };
+    const items = await dm.loadItems();
+    const item = items.find((i) => i.id === id) ?? items.find((i) => i.filePath === id);
+    if (!item) return { ok: false, message: '未找到目标卡片' };
+    return this.markReview(item.filePath, rating, { silent: true });
   },
 
   /** 跳转逾期（bz-review-start/overdue 命令入口）：完整复习流程 = startRoundSprint */

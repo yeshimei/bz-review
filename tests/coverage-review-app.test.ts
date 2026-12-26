@@ -100,6 +100,25 @@ describe('复习核心应用 · 调度与撤销', () => {
     expect(await reviewApp.undoLastRating()).toBe(false);
   });
 
+  it('rateCardById（工作台联动）：按卡片 id 评级返回结果；缺失/未来日期返回失败不抛', async () => {
+    const it = item({ id: 'r1' });
+    const dm = makeDM([it]);
+    reviewApp.dataManager = dm as never;
+    const ok = await reviewApp.rateCardById('r1', 'good');
+    expect(ok.ok).toBe(true);
+    expect(it.totalReviews).toBe(1);
+
+    const missing = await reviewApp.rateCardById('nope', 'good');
+    expect(missing.ok).toBe(false);
+    expect(missing.message).toBeTypeOf('string');
+
+    const future = new Date(now + 10 * 86400000).toISOString();
+    reviewApp.dataManager = makeDM([item({ id: 'r2', filePath: 'notes/b.md', nextReviewDate: future })]) as never;
+    const gated = await reviewApp.rateCardById('r2', 'good');
+    expect(gated.ok).toBe(false);
+    expect(gated.message).toBeTruthy();
+  });
+
   it('markReview 对缺失/已完成条目不写盘', async () => {
     const dm = makeDM([item({ completed: true })]);
     reviewApp.dataManager = dm as never;

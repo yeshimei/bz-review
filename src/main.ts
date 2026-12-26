@@ -101,7 +101,22 @@ export default class ReviewPlugin extends Plugin {
      *  v5 openCardFlow()——统一制卡流程搬进 Review，Reader 只交来源；
      *  v6 openReaderFlow()——从阅读器整条流程（选书 / 挑范围 / AI 挑）也归 Review，
      *  Reader 只留内容接口。 */
-    version: 6,
+    version: 7,
+    /** 工作台联动（契约 v7）：按卡片 id 评级（排期与面板内同一套） */
+    rateCard: async (cardId: string, rating: 'again' | 'hard' | 'good' | 'easy'): Promise<{ ok: boolean; message?: string }> => {
+      ensureReview(this.app);
+      return reviewApp.rateCardById(cardId, rating);
+    },
+    /** 工作台联动：打开复习面板（卡片入口） */
+    openPanel: async (): Promise<void> => {
+      ensureReview(this.app);
+      await openReviewPanel(this.app);
+    },
+    /** 工作台联动：打开做题练习（真实 AI 做题流程） */
+    openQuizPractice: (): void => {
+      ensureReview(this.app);
+      openQuizPractice(this.app);
+    },
     addCards: async (cards: ReviewCardInput[]): Promise<ReviewAddSummary> => {
       ensureReview(this.app);
       const api = getReviewPlanApi();
