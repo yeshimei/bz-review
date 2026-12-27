@@ -295,20 +295,10 @@ export default class ReviewPlugin extends Plugin {
 
     // 启动时静默验一次码（离线验签；试用码会再联网确认一次最新版）
     setPluginVersion(String(this.manifest?.version || ''));
-    await refreshLicense(this.settings.licenseKey);
-    /* 停用名单的后台核对（2026-11-22）：24 小时内不重复，不 await、不阻塞
-       启动。拉不到就放行——离线用户不该被这道门卡住。 */
-    this.watchRevoked();
-    /* 检查更新（2026-11-22）：默认自动查，24 小时最多一次，有新版弹一次。
-       与试用码共用同一份「最新版」缓存，不重复联网。 */
-    void this.checkUpdateInBackground();
-    /* 三源探活（2026-11-29）：GitHub / 反代 / 码云各打一次，结果缓存十分钟。
-       不 await——它只给后面的取数排雷，不影响首帧。 */
-    void probeSources();
-    /* 支持者与在线配置（2026-11-29）：**只有成功拉到才缓存 24 小时**，
-       失败不写时间戳，上次没拉到的用户下次启动会自动再试。不 await。 */
-    void refreshPatrons();
-    void refreshBzrData();
+    /* 验码不等完再铺界面：先在后台跑验签（试用码还有一次联网），同时把 ribbon、
+       视图、右键菜单、全部命令和设置页注册掉，最后只等一次。命令回调都是点下去
+       才读授权，提前注册不会让任何入口看到旧结论。 */
+    const licenseTask = refreshLicense(this.settings.licenseKey);
 
     this.addRibbonIcon('calendar-check', t('ribbon.review'), () => {
       ensureReview(this.app);
@@ -632,6 +622,23 @@ export default class ReviewPlugin extends Plugin {
        先收宿主设置 Modal，再按 Reader 有没有开内嵌复习页分流（见 settings-tab.ts）。
        真正的设置仍在主面板内置的「设置」页，这层不重复一份。 */
     this.addSettingTab(new BzReviewSettingTab(this.app, this));
+
+    /* 界面都注册完了再收验码的尾：这会儿验签（试用码还有一次联网）多半已经跑完。
+       停用名单核对要读写验码后的授权事实，所以排在它后面，仍然不阻塞启动。 */
+    await licenseTask;
+    /* 停用名单的后台核对（2026-11-22）：24 小时内不重复，不 await、不阻塞
+       启动。拉不到就放行——离线用户不该被这道门卡住。 */
+    this.watchRevoked();
+    /* 检查更新（2026-11-22）：默认自动查，24 小时最多一次，有新版弹一次。
+       与试用码共用同一份「最新版」缓存，不重复联网。 */
+    void this.checkUpdateInBackground();
+    /* 三源探活（2026-11-29）：GitHub / 反代 / 码云各打一次，结果缓存十分钟。
+       不 await——它只给后面的取数排雷，不影响首帧。 */
+    void probeSources();
+    /* 支持者与在线配置（2026-11-29）：**只有成功拉到才缓存 24 小时**，
+       失败不写时间戳，上次没拉到的用户下次启动会自动再试。不 await。 */
+    void refreshPatrons();
+    void refreshBzrData();
 
     this.app.workspace.onLayoutReady(() => {
       if (this.settings.enableAutoNotify !== false) ensureReview(this.app);

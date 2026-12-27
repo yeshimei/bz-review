@@ -44,6 +44,9 @@ type Cleanup = () => void;
 
 let cleanup: Cleanup | null = null;
 
+/** 挂载后首帧同步的句柄（延到下一帧执行，解绑时取消） */
+let initFrame = 0;
+
 /** 底部让位的合帧句柄：visualViewport 在键盘动画里会连发，量一次就够 */
 let gapFrame = 0;
 
@@ -204,9 +207,23 @@ export function bindMobileViewport(): Cleanup {
     });
     bodyObserver.observe(document.body, { childList: true });
   }
-  syncMobileViewport();
+  /* 首次量视口挪到下一帧：读 innerHeight / visualViewport 会强制整页回流，
+     onload 那一刻 Obsidian 刚把界面拼好，这一量要白等十来毫秒。
+     面板高度有 CSS 100dvh 兜底，晚一帧写变量没有可见差异。 */
+  if (typeof window.requestAnimationFrame === 'function') {
+    initFrame = window.requestAnimationFrame(() => {
+      initFrame = 0;
+      syncMobileViewport();
+    });
+  } else {
+    syncMobileViewport();
+  }
 
   cleanup = () => {
+    if (initFrame) {
+      window.cancelAnimationFrame(initFrame);
+      initFrame = 0;
+    }
     if (gapFrame) {
       window.cancelAnimationFrame(gapFrame);
       gapFrame = 0;

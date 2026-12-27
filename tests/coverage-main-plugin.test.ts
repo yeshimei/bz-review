@@ -154,6 +154,23 @@ describe('插件入口 · onload 注册与设置', () => {
     expect(app.workspace.on).toHaveBeenCalled();
   });
 
+  it('onload 启动验码与界面注册并行：验码未返回时命令已注册，验完才挂 onLayoutReady', async () => {
+    let release!: () => void;
+    entMock.refreshLicense.mockImplementationOnce(() => new Promise((r) => { release = () => r(undefined); }));
+    const app = makeApp();
+    const p = makePlugin(app);
+    p.saved = { language: 'zh' };
+    const loading = p.onload();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(entMock.refreshLicense).toHaveBeenCalled();
+    expect(p.commands.length).toBeGreaterThan(20);
+    expect(p.registeredViews.has('bzrv-review-panel')).toBe(true);
+    expect(app.workspace.onLayoutReady).not.toHaveBeenCalled();
+    release();
+    await loading;
+    expect(app.workspace.onLayoutReady).toHaveBeenCalled();
+  });
+
   it('onload 首次无码、无数据时用默认设置', async () => {
     const app = makeApp();
     const p = makePlugin(app);

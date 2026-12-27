@@ -130,6 +130,24 @@ describe('移动视口 · 绑定', () => {
     expect(document.documentElement.classList.contains('bzrv-kb-open')).toBe(false);
   });
 
+  it('首帧同步延后到下一帧：绑定当下不量视口，下一帧才写；绑定后立刻解绑则不再写', async () => {
+    Object.defineProperty(window, 'visualViewport', {
+      configurable: true,
+      value: { height: 640, offsetTop: 0, addEventListener: vi.fn(), removeEventListener: vi.fn() },
+    });
+    const off = bindMobileViewport();
+    expect(document.documentElement.style.getPropertyValue(VVH_VAR)).toBe('');
+    await new Promise((r) => setTimeout(r, 60));
+    expect(document.documentElement.style.getPropertyValue(VVH_VAR)).toBe('640px');
+    off();
+    expect(document.documentElement.style.getPropertyValue(VVH_VAR)).toBe('');
+
+    const off2 = bindMobileViewport();
+    off2();
+    await new Promise((r) => setTimeout(r, 60));
+    expect(document.documentElement.style.getPropertyValue(VVH_VAR)).toBe('');
+  });
+
   it('未挂载时解绑是空操作', () => {
     unbindMobileViewport();
     expect(true).toBe(true);

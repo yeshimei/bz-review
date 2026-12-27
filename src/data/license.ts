@@ -115,6 +115,24 @@ function spkiToCryptoKey(spki: ArrayBuffer): Promise<CryptoKey> {
   return crypto.subtle.importKey('spki', spki, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify']);
 }
 
+/* 启动验码、激活、停用名单校验用的是同一把写死的公钥：导入一次就够。
+   以前每验一次都重新 importKey，慢机上这次 WebCrypto 跳转要白等。 */
+const cryptoKeyCache = new Map<string, Promise<CryptoKey>>();
+
+function cachedCryptoKey(pubB64: string): Promise<CryptoKey> {
+  let key = cryptoKeyCache.get(pubB64);
+  if (!key) {
+    const bytes = Uint8Array.from(atob(pubB64), (c) => c.charCodeAt(0));
+    key = spkiToCryptoKey(bytes.buffer);
+    /* 导入失败不留坏缓存：下次还能重试（比如 crypto 暂时不可用的环境） */
+    key.catch(() => {
+      if (cryptoKeyCache.get(pubB64) === key) cryptoKeyCache.delete(pubB64);
+    });
+    cryptoKeyCache.set(pubB64, key);
+  }
+  return key;
+}
+
 /**
  * 用发行方公钥验一段任意字节的签名（P1363 裸格式 r||s）。
  *
@@ -128,7 +146,7 @@ export async function verifySignedBytes(bytes: Uint8Array, sig: Uint8Array): Pro
   const pub = testLocalPubB64 ?? PUBKEY_SPKI_B64;
   if (!pub) return false;
   try {
-    const key = await spkiToCryptoKey(Uint8Array.from(atob(pub), (c) => c.charCodeAt(0)).buffer);
+    const key = await cachedCryptoKey(pub);
     return await crypto.subtle.verify(
       { name: 'ECDSA', hash: 'SHA-256' },
       key,
@@ -170,9 +188,7 @@ export async function verifyLicense(code: string, now: number = Date.now()): Pro
     const pub = fromReader
       ? (testReaderPubB64 ?? READER_PUBKEY_SPKI_B64)
       : (testLocalPubB64 ?? PUBKEY_SPKI_B64);
-    const key = await spkiToCryptoKey(
-      Uint8Array.from(atob(pub), (c) => c.charCodeAt(0)).buffer,
-    );
+    const key = await cachedCryptoKey(pub);
     const ok = await crypto.subtle.verify(
       { name: 'ECDSA', hash: 'SHA-256' },
       key,
