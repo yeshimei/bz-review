@@ -86,6 +86,24 @@ export default interface BzSettings {
    * 但重新激活要求联网，那一步会用服务器时间把锚点顶正。
    */
   licenseSeenAt?: number;
+  /** 在线授权：设备安装标识（服务端按它记设备名额，首次生成后落盘） */
+  licenseInstallId?: string;
+  /** 在线授权：随机库标识（不是库名 / 路径，用于按笔记库定向公告） */
+  licenseVaultId?: string;
+  /** 在线授权：服务端下发并缓存的策略（离线时也按它算宽限 / 最低版本） */
+  licensePolicy?: unknown;
+  /** 在线授权：策略上次更新时间 */
+  licensePolicyAt?: number;
+  /** 在线授权：上次成功联网核对的时间（离线宽限按它算） */
+  licenseLastCheckAt?: number;
+  /** 在线授权：已生效的接口地址（默认地址不重复存） */
+  licenseApiBase?: string;
+  /** 在线授权：地址配置上次拉取时间 */
+  licenseApiBaseAt?: number;
+  /** 在线授权：待补发的设备名额释放（断网时先记下，下次启动补发） */
+  licensePendingDeactivate?: Array<{ code: string; installId: string }>;
+  /** 在线授权：服务端定向公告已读 id（once=true 的只弹一次） */
+  licenseNoticeSeenIds?: string[];
 
   /** 公告「已经给到哪一条」（本设备）；按 id 只弹一次，空串 = 没记过 */
   announcementSeenId?: string;

@@ -142,6 +142,8 @@ export const EN: Record<MsgKey, string> = {
   'tier.trialOutdated': 'This trial code requires the latest version (v{latest}); you are on v{now} — update the plugin in settings first.',
   'tier.trialNeedLatest': 'This trial code must confirm the latest version online, but the network is unreachable — connect and restart.',
   'tier.revoked': 'This license code has been disabled{id} — Pro features are off.',
+  'tier.offlineGrace': 'Offline grace period exceeded. Connect to the internet and check once to keep premium features.',
+  'tier.minVersion': 'This plugin version is too old. Update the plugin to keep premium features.',
   'tier.revokedId': ' ({id})',
   'settings.license.state': 'Current status',
   'settings.license.proState': 'Pro \u00b7 unlimited',
@@ -1237,6 +1239,9 @@ export const EN: Record<MsgKey, string> = {
   'lic.until': 'valid until {date}',
   'lic.forever': 'permanent',
   'lic.activated': 'Activated{who}, {until}.',
+  'lic.deviceLimit': 'This device has reached the activation limit ({max}). Clear the license on an old device first or contact the author.',
+  'lic.codeNotFound': 'The license server has no record of this code. Check for typos or contact the author.',
+  'lic.invalid': 'Activation failed: the license server returned an unknown result. Try again later or contact the author.',
   'lic.verifyError': 'Verification error: {reason}',
 
   /* ── Quiz generation ────────────────────────────────────── */
@@ -1790,6 +1795,8 @@ export const EN: Record<MsgKey, string> = {
   'announce.onceNote': 'Shown once; revisit it in the changelog',
   'announce.video': 'Open video',
   'announce.image': 'Announcement image',
+  'announce.licenseOpen': 'Open',
+  'announce.licenseNotice': 'License notice',
   'support.close': 'Close the support dialog',
 
   /* ── Panel: due / stage tags ─────────────────────────────── */

@@ -289,3 +289,17 @@ body.is-mobile .bzrv-ann-foot {
   /* S7：安全区变量优先 + env 兜底双写 */
   padding: 10px 20px calc(10px + max(var(--safe-area-inset-bottom, 0px), env(safe-area-inset-bottom, 0px)));
 }
+
+/* 授权服务定向公告：级别强调色（warning 橙 / error 红），与 reader 同口径 */
+.bzrv-ann-dialog.bzrv-ann-sev-warning .bzrv-ann-seal {
+  background: var(--color-orange, #d97706);
+}
+.bzrv-ann-dialog.bzrv-ann-sev-error .bzrv-ann-seal {
+  background: var(--color-red, #dc2626);
+}
+.bzrv-ann-dialog.bzrv-ann-sev-warning {
+  border-color: color-mix(in srgb, var(--color-orange, #d97706) 55%, var(--ann-line));
+}
+.bzrv-ann-dialog.bzrv-ann-sev-error {
+  border-color: color-mix(in srgb, var(--color-red, #dc2626) 55%, var(--ann-line));
+}

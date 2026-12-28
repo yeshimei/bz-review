@@ -48,8 +48,43 @@ import {
   licenseSummary as licenseSummaryOf,
   setLatestVersion,
   setPluginVersion,
+  getLicenseState,
+  currentLicenseCode,
+  applyOnlineActivation,
+  confirmLicenseActiveByServer,
+  clearRevokedMark,
+  noteRevoked,
+  setMinVersionBlock,
+  setOfflinePolicyBlock,
 } from './data/entitlement';
-import { refreshRevoked, setRevokedBackend } from './data/revoked';
+import {
+  refreshRevoked,
+  setRevokedBackend,
+  markRevoked,
+  markRevokedChecked,
+  revokedLastFailure,
+} from './data/revoked';
+import {
+  activateOnline,
+  backfillOnline,
+  checkOnline,
+  deactivateOnline,
+  licenseApiMeta,
+  type LicenseApiResult,
+  type LicenseNotice,
+  type LicensePolicy,
+} from './data/license-api';
+import {
+  DEFAULT_LICENSE_API_BASE,
+  LICENSE_CONFIG_TTL_MS,
+  currentLicenseApiBase,
+  refreshLicenseApiConfig,
+  setLicenseApiBase,
+  type RefreshConfigOpts,
+} from './data/license-config';
+import { setLicenseActions } from './data/license-actions';
+import { openAnnouncementDialog } from './review/ui/announcement-dialog';
+import type { BzrAnnouncement, BzrAnnouncementBlock } from './review/ui/bzr-data';
 import { probeSources } from './data/remote-source';
 import { refreshPatrons } from './review/ui/patrons';
 import { refreshBzrData } from './review/ui/bzr-data';
@@ -67,10 +102,11 @@ import { REVIEW_VIEW_TYPE } from './review/panel-mode';
 import { importFromBzWithConfirm } from './data/migrate';
 import { isBzPluginEnabled } from './core/plugin-path';
 import { hostLanguageCode, initLocale, isLocale, onLocaleChange, t } from './i18n';
+import { compareVersions } from './core/version';
 import { bindMobileViewport } from './core/viewport';
 import { BzReviewSettingTab } from './settings-tab';
 import { installScopeGuard, markOwned } from './core/scope';
-import { setNoticeEmbedded } from './core/notice';
+import { setNoticeEmbedded, notice } from './core/notice';
 import { devAutoOpen } from './core/dev-auto-open';
 
 /** 取 localStorage；隐私模式 / 移动端 WebView 可能抛错，退回 null（镜像降级，主流程照旧） */
@@ -84,6 +120,11 @@ function localStorageOf(): CodeStorage | null {
 
 export default class ReviewPlugin extends Plugin {
   settings: BzSettings;
+
+  /** 在线授权：周期上报定时器 / 定向公告防重入 / 卸载标记 */
+  private licenseCheckTimer: number | null = null;
+  private licenseNoticeBusy = false;
+  private licenseClosed = false;
 
   /**
    * 给 bz Reader 用的门面（2026-11-16）。
@@ -247,7 +288,9 @@ export default class ReviewPlugin extends Plugin {
     /* 把本插件的真实目录注入 core：pluginRelDirOf 旧实现写死 bz 主插件目录，
        一旦有代码走它（如 bootstrapStorageDir）就会把路径算到 bz 那边去。 */
     setPluginRelDir(this.manifest.dir);
+    this.licenseClosed = false;
     await this.loadSettings();
+    setLicenseApiBase(this.settings.licenseApiBase || '');
     /* 停用标记也落正式数据：只清 localStorage 不该让「已判死」消失 */
     setRevokedBackend({
       read: () => this.settings.revokedMark,
@@ -274,6 +317,11 @@ export default class ReviewPlugin extends Plugin {
     setSettingsProvider(() => this.settings);
     setSettingsSaver(() => this.saveSettings());
     setLicenseClearer(() => this.clearLicense());
+    setLicenseActions({
+      activate: (code) => this.activateLicense(code),
+      clear: () => this.clearLicense(),
+      recheck: () => this.recheckRevoked(),
+    });
     setAISettingsProvider(() => this.settings);
     /* 域代码里「去设置」的出口（核心只认「有人能开面板」，开哪页由这里定）。
        设置不再注册成原生设置页，而是主面板里的设置弹层——与 bz Reader 同形制：
@@ -626,9 +674,20 @@ export default class ReviewPlugin extends Plugin {
     /* 界面都注册完了再收验码的尾：这会儿验签（试用码还有一次联网）多半已经跑完。
        停用名单核对要读写验码后的授权事实，所以排在它后面，仍然不阻塞启动。 */
     await licenseTask;
-    /* 停用名单的后台核对（2026-11-22）：24 小时内不重复，不 await、不阻塞
-       启动。拉不到就放行——离线用户不该被这道门卡住。 */
-    this.watchRevoked();
+    /* 离线宽限：只读缓存策略，不发网络；0=不限制时是空操作。
+       startup=true：-1（每次启动必须联网）等 1.5 秒后的核对结果，不在首屏先锁。 */
+    this.applyOfflinePolicy(Date.now(), { startup: true });
+    this.applyMinVersionPolicy(this.currentLicensePolicy() ?? undefined);
+    /* 在线授权：有码就后台报一次；不 await——服务不可达不能让首帧等 5 秒。 */
+    window.setTimeout(() => void this.reportLicenseCheck(), 1500);
+    if ((this.settings.licensePendingDeactivate || []).length) {
+      window.setTimeout(() => void this.flushPendingDeactivate(), 2000);
+    }
+    this.scheduleLicenseCheck();
+    /* 授权服务地址在线配置（docs/license.json）：缓存 24 小时，过期后台拉一次。 */
+    if (Date.now() - (this.settings.licenseApiBaseAt || 0) > LICENSE_CONFIG_TTL_MS) {
+      void this.refreshLicenseApiBase();
+    }
     /* 检查更新（2026-11-22）：默认自动查，24 小时最多一次，有新版弹一次。
        与试用码共用同一份「最新版」缓存，不重复联网。 */
     void this.checkUpdateInBackground();
@@ -665,6 +724,12 @@ export default class ReviewPlugin extends Plugin {
   }
 
   onunload(): void {
+    this.licenseClosed = true;
+    if (this.licenseCheckTimer !== null) {
+      window.clearInterval(this.licenseCheckTimer);
+      this.licenseCheckTimer = null;
+    }
+    setLicenseActions(null);
     unloadReview();
     /* 卸载后 entitlement 还活着（模块级单例），它再触发落盘就是对着已卸载的实例
        写文件：把钩子摘掉。重载时 onload 会重新注册。 */
@@ -713,70 +778,546 @@ export default class ReviewPlugin extends Plugin {
     resetAIProviderCache();
   }
 
-  /**
-   * 设置页「激活」按钮：失败不动当前授权，也不写盘——真码要留着。
-   *
-   * 2026-11-22 起走 entitlement 的 activateLicense：验签之后还要联网核对一次
-   * 停用名单。首次激活必须能拉到名单，拉不到明确要求联网（不悄悄放行）。
-   */
-  async activateLicense(code: string): Promise<{ ok: boolean; message: string }> {
-    const res = await activateLicenseOf(code);
-    if (!res.ok) return { ok: false, message: res.message };
-    this.settings.licenseKey = code.trim();
-    await this.saveSettings();
-    await this.syncLicenseFacts();
-    return { ok: true, message: res.message };
+/** 在线授权：设备安装标识（首次生成后落盘，服务端按它认设备名额） */
+  private ensureLicenseInstallId(): string {
+    const cur = String(this.settings.licenseInstallId || '').trim();
+    if (cur) return cur;
+    let next = '';
+    try {
+      next = crypto.randomUUID();
+    } catch {
+      next = '';
+    }
+    if (!next) next = `r-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
+    this.settings.licenseInstallId = next;
+    void this.saveData(this.settings);
+    return next;
+  }
+
+  /** 在线授权：随机库标识（不是库名 / 路径，只用于按库定向公告） */
+  private ensureLicenseVaultId(): string {
+    const cur = String(this.settings.licenseVaultId || '').trim();
+    if (cur) return cur;
+    let next = '';
+    try {
+      next = crypto.randomUUID();
+    } catch {
+      next = '';
+    }
+    if (!next) next = `v-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
+    this.settings.licenseVaultId = next;
+    void this.saveData(this.settings);
+    return next;
+  }
+
+  /** 在线授权请求的公共环境信息；库名只给管理台辨认，不参与判定。 */
+  private licenseMeta(installId: string) {
+    let vaultLabel = '';
+    try {
+      vaultLabel = String(this.app.vault.getName() || '');
+    } catch {
+      vaultLabel = '';
+    }
+    return licenseApiMeta(
+      installId,
+      String(this.manifest?.version || ''),
+      this.ensureLicenseVaultId(),
+      vaultLabel,
+    );
+  }
+
+  /** 这次请求没拿到「授权结论」，而是接口本身没走通：断网 / 超时 / 5xx / 地址失效。 */
+  private licenseEndpointUnavailable(res: LicenseApiResult): boolean {
+    const err = res.error || '';
+    return (
+      err === 'offline' ||
+      err === 'timeout' ||
+      err === 'server_error' ||
+      err === 'server_misconfigured' ||
+      /^http_\d+$/.test(err)
+    );
+  }
+
+  /** 上次 check 缓存的策略；离线时也能读，不依赖网络。 */
+  private currentLicensePolicy(): LicensePolicy | undefined {
+    const raw = this.settings.licensePolicy;
+    if (!raw || typeof raw !== 'object') return undefined;
+    const p = raw as Partial<LicensePolicy>;
+    if (typeof p.version !== 'number') return undefined;
+    return {
+      version: p.version,
+      requireOnlineActivation: p.requireOnlineActivation !== false,
+      offlineGraceDays: Number(p.offlineGraceDays) || 0,
+      enforceRevocation: p.enforceRevocation !== false,
+      announcementsEnabled: p.announcementsEnabled !== false,
+      backfillEnabled: p.backfillEnabled !== false,
+      checkIntervalHours: Math.max(1, Number(p.checkIntervalHours) || 6),
+      minPluginVersion: String(p.minPluginVersion || ''),
+    };
   }
 
   /**
-   * 设置页「注销」按钮：清授权状态 + 落盘码 + localStorage 镜像一起清。
-   *
-   * 三处必须同时走：只清内存会重启复活，只清 data.json 会留下镜像让下次
-   * loadSettings 把码捡回来。clearLicenseOf 负责内存与停用标记，这里负责
-   * 两处持久化，并同步一次给 bz 探针读的授权事实。
+   * 按缓存策略算离线宽限；0=不限制，-1=每次启动必须联网，>0=天数。
+   * startup=true 时 -1 先不锁，沿用上次状态，等 reportLicenseCheck 结果。
    */
-  async clearLicense(): Promise<boolean> {
-    const had = clearLicenseOf();
-    if (!had) return false;
-    this.settings.licenseKey = '';
+  private applyOfflinePolicy(now = Date.now(), opts: { startup?: boolean } = {}): boolean {
+    const p = this.currentLicensePolicy();
+    const hasLicense = Boolean(currentLicenseCode());
+    let blocked = false;
+    if (hasLicense && p && p.offlineGraceDays !== 0) {
+      const last = Number(this.settings.licenseLastCheckAt) || 0;
+      if (p.offlineGraceDays < 0) {
+        blocked = !opts.startup;
+      } else {
+        blocked = !last || now - last > p.offlineGraceDays * 24 * 60 * 60 * 1000;
+      }
+    }
+    const before = getLicenseState().offlineBlocked === true;
+    setOfflinePolicyBlock(blocked);
+    return blocked !== before;
+  }
+
+  /** 服务端策略要求的最低版本：当前版本低于门槛时临时关闭高级功能。 */
+  private applyMinVersionPolicy(policy?: LicensePolicy): boolean {
+    const min = String(policy?.minPluginVersion || '').trim();
+    const now = String(this.manifest?.version || '').trim();
+    const blocked = Boolean(min && now && compareVersions(now, min) < 0);
+    const before = getLicenseState().minVersionBlocked === true;
+    setMinVersionBlock(blocked);
+    return blocked !== before;
+  }
+
+  /** 缓存服务端策略；值变了才落盘，并按新的 check 间隔重排定时器。 */
+  private rememberLicensePolicy(policy?: LicensePolicy): boolean {
+    if (!policy) return false;
+    const minChanged = this.applyMinVersionPolicy(policy);
+    const prev = JSON.stringify(this.settings.licensePolicy ?? null);
+    const next = JSON.stringify(policy);
+    if (prev === next) return minChanged;
+    this.settings.licensePolicy = policy;
+    this.settings.licensePolicyAt = Date.now();
+    void this.saveData(this.settings);
+    if (this.licenseCheckTimer !== null) {
+      window.clearInterval(this.licenseCheckTimer);
+      this.licenseCheckTimer = null;
+      this.scheduleLicenseCheck();
+    }
+    return minChanged;
+  }
+
+  /** 授权态变化：同步探针事实并让设置页状态行重绘。 */
+  private notifyLicenseChanged(): void {
+    void this.syncLicenseFacts();
+    try {
+      document.dispatchEvent(new Event('bz-review:license-changed', { bubbles: true }));
+    } catch {
+      /* 无 document 的纯函数测试环境：忽略 */
+    }
+  }
+
+  /** 服务端公告 → 现有公告弹窗的数据形状。 */
+  private licenseNoticeToAnnouncement(n: LicenseNotice): BzrAnnouncement {
+    const blocks: BzrAnnouncementBlock[] = [{ type: 'text', text: { zh: n.body, en: n.body } }];
+    if (n.actionUrl) {
+      blocks.push({
+        type: 'link',
+        text: {
+          zh: n.actionLabel || t('announce.licenseOpen'),
+          en: n.actionLabel || t('announce.licenseOpen'),
+        },
+        href: n.actionUrl,
+      });
+    }
+    return {
+      id: `license:${n.id}`,
+      title: n.title ? { zh: n.title, en: n.title } : { zh: t('announce.licenseNotice'), en: t('announce.licenseNotice') },
+      blocks,
+      severity: n.severity,
+      dismissible: n.dismissible,
+    };
+  }
+
+  /** 只弹一条优先级最高的未读公告；once=false 的不记账，下次 check 还会出现。 */
+  private async maybeShowLicenseNotice(notices?: LicenseNotice[]): Promise<void> {
+    if (this.licenseClosed || this.licenseNoticeBusy || !notices?.length) return;
+    const seen = new Set(this.settings.licenseNoticeSeenIds || []);
+    const next = notices
+      .filter((n) => n && n.id && !seen.has(n.id))
+      .sort((a, b) => b.priority - a.priority)[0];
+    if (!next) return;
+    this.licenseNoticeBusy = true;
+    try {
+      if (next.once) {
+        this.settings.licenseNoticeSeenIds = [...(this.settings.licenseNoticeSeenIds || []), next.id].slice(-80);
+        await this.saveData(this.settings);
+      }
+      openAnnouncementDialog(this.licenseNoticeToAnnouncement(next));
+    } finally {
+      this.licenseNoticeBusy = false;
+    }
+  }
+
+  /** 按策略里的 checkIntervalHours 定时上报；卸载时清掉。 */
+  private scheduleLicenseCheck(): void {
+    if (this.licenseCheckTimer !== null || this.licenseClosed) return;
+    const hours = Math.max(1, this.currentLicensePolicy()?.checkIntervalHours ?? 6);
+    this.licenseCheckTimer = window.setInterval(
+      () => void this.reportLicenseCheck(),
+      hours * 60 * 60 * 1000,
+    );
+  }
+
+  /**
+   * 已激活用户启动后上报一次并定期再报：服务端返回 revoked / policy / notices 都就地生效。
+   * 在线接口不可达时才退回旧停用名单备用核对。
+   */
+  private async reportLicenseCheck(
+    opts: { legacyFallback?: boolean } = {},
+  ): Promise<'hit' | 'clear' | 'expired' | 'unknown' | 'unavailable'> {
+    if (this.licenseClosed) return 'unknown';
+    const code = currentLicenseCode();
+    if (!code) return 'unknown';
+    const meta = this.licenseMeta(this.ensureLicenseInstallId());
+    let res = await checkOnline(code, meta);
+    if (this.licenseClosed) return 'unknown';
+    let uiChanged = this.rememberLicensePolicy(res.policy);
+
+    if (this.licenseEndpointUnavailable(res)) {
+      const moved = await this.refreshLicenseApiBase({ gapMs: 0, timeoutMs: 4000, budgetMs: 6000 });
+      if (this.licenseClosed) return 'unknown';
+      if (moved) {
+        res = await checkOnline(code, meta);
+        if (this.licenseClosed) return 'unknown';
+        uiChanged = this.rememberLicensePolicy(res.policy) || uiChanged;
+      }
+    }
+
+    if (this.licenseEndpointUnavailable(res)) {
+      if (res.error === 'offline' || res.error === 'timeout') {
+        if (this.applyOfflinePolicy()) uiChanged = true;
+      } else {
+        console.warn('[bz-review] online license check:', res.error || 'failed');
+      }
+      if (opts.legacyFallback !== false) this.watchRevoked();
+      if (uiChanged) this.notifyLicenseChanged();
+      return 'unavailable';
+    }
+
+    let effective = res;
+    if (res.ok && res.known === false) {
+      const policy = res.policy ?? this.currentLicensePolicy();
+      if (policy?.backfillEnabled !== false) {
+        const bf = await backfillOnline(code, meta);
+        if (this.licenseClosed) return 'unknown';
+        uiChanged = this.rememberLicensePolicy(bf.policy) || uiChanged;
+        if (bf.ok || bf.revoked || bf.error === 'revoked' || bf.status === 'revoked') {
+          effective = bf;
+        } else if (!this.licenseEndpointUnavailable(bf)) {
+          console.warn('[bz-review] license backfill:', bf.error);
+        }
+      }
+      if (effective === res) {
+        if (uiChanged) this.notifyLicenseChanged();
+        return 'unknown';
+      }
+    }
+
+    if (effective.revoked || effective.error === 'revoked' || effective.status === 'revoked') {
+      const at = Date.parse(effective.serverTime || '') || Date.now();
+      markRevoked(code, at, 'server');
+      markRevokedChecked(Date.now());
+      noteRevoked();
+      await this.saveData(this.settings);
+      notice(t('notice.license.revoked', { id: effective.codeId || getLicenseState().licenseId || '' }), 'error');
+      const ban = effective.notice || (effective.notices || []).find((n) => n.severity === 'error');
+      await this.maybeShowLicenseNotice(ban ? [ban] : effective.notices);
+      this.notifyLicenseChanged();
+      return 'hit';
+    }
+
+    if (effective.ok) {
+      if (effective.known !== false) confirmLicenseActiveByServer(Date.now());
+      this.settings.licenseLastCheckAt = Date.now();
+      await this.saveData(this.settings);
+      setOfflinePolicyBlock(false);
+      if (effective.notices?.length) await this.maybeShowLicenseNotice(effective.notices);
+      if (uiChanged) this.notifyLicenseChanged();
+      return effective.status === 'expired' ? 'expired' : 'clear';
+    }
+
+    console.warn('[bz-review] online license check:', effective.error || 'failed');
+    if (uiChanged) this.notifyLicenseChanged();
+    return 'unknown';
+  }
+
+  /** 拉一次在线授权地址配置（docs/license.json）并落到插件数据；返回地址是否真的变了。 */
+  private async refreshLicenseApiBase(opts?: RefreshConfigOpts): Promise<boolean> {
+    const before = currentLicenseApiBase();
+    const res = await refreshLicenseApiConfig(opts);
+    if (!res.ok) return false;
+    const next = setLicenseApiBase(res.apiBase);
+    this.settings.licenseApiBase = next === DEFAULT_LICENSE_API_BASE ? '' : next;
+    this.settings.licenseApiBaseAt = Date.now();
+    void this.saveData(this.settings);
+    return next !== before;
+  }
+
+  /**
+   * 激活码唯一入口：在线服务端先行（验签 / 封禁 / 设备上限）；
+   * 服务端只做复核与落盘；接口本身不可达才按策略决定是否退回旧版本地激活。
+   */
+  async activateLicense(code: string): Promise<{ ok: boolean; message: string; revoked?: boolean }> {
+    const clean = String(code || '').trim();
+    if (!clean) return { ok: false, message: t('lic.noCode') };
+    const meta = this.licenseMeta(this.ensureLicenseInstallId());
+    let online = await activateOnline(clean, meta);
+    this.rememberLicensePolicy(online.policy);
+
+    if (this.licenseEndpointUnavailable(online)) {
+      const moved = await this.refreshLicenseApiBase({ gapMs: 0, timeoutMs: 4000, budgetMs: 6000 });
+      if (moved) {
+        online = await activateOnline(clean, meta);
+        this.rememberLicensePolicy(online.policy);
+      }
+      if (this.licenseEndpointUnavailable(online)) {
+        const policy = this.currentLicensePolicy();
+        if (policy?.requireOnlineActivation !== false) {
+          console.warn('[bz-review] online license unavailable; offline activation not allowed:', online.error);
+          return {
+            ok: false,
+            message:
+              online.error === 'offline' || online.error === 'timeout'
+                ? t('lic.needOnline')
+                : t('lic.sourceUnreachable'),
+          };
+        }
+        console.warn('[bz-review] online license unavailable, falling back to local activation:', online.error);
+        return this.activateLicenseFallback(clean);
+      }
+    }
+
+    if (!online.ok && online.error === 'code_not_found') {
+      const bf = await backfillOnline(clean, meta);
+      this.rememberLicensePolicy(bf.policy);
+      if (this.licenseEndpointUnavailable(bf)) {
+        console.warn('[bz-review] online license backfill unavailable:', bf.error);
+        return {
+          ok: false,
+          message:
+            bf.error === 'offline' || bf.error === 'timeout'
+              ? t('lic.needOnline')
+              : t('lic.sourceUnreachable'),
+        };
+      }
+      online = bf;
+    }
+
+    const revokedVerdict = online.revoked || online.error === 'revoked' || online.status === 'revoked';
+    const revocationIgnored =
+      revokedVerdict && (online.policy ?? this.currentLicensePolicy())?.enforceRevocation === false;
+    if (revocationIgnored) {
+      online = { ...online, ok: true, error: undefined, status: 'active', revoked: undefined, notice: undefined, notices: [] };
+    }
+    if (revokedVerdict && !revocationIgnored) {
+      markRevoked(clean, Date.parse(online.serverTime || '') || Date.now(), 'server');
+      if (currentLicenseCode() === clean) {
+        noteRevoked();
+        await this.saveData(this.settings);
+      }
+      const ban = online.notice || (online.notices || []).find((n) => n.severity === 'error');
+      notice(t('notice.license.revoked', { id: online.codeId || getLicenseState().licenseId || '' }), 'error');
+      await this.maybeShowLicenseNotice(ban ? [ban] : []);
+      this.notifyLicenseChanged();
+      return { ok: false, message: t('lic.revoked'), revoked: true };
+    }
+
+    if (!online.ok) {
+      if (online.error === 'max_activations' || online.status === 'device_limit') {
+        return { ok: false, message: t('lic.deviceLimit', { max: online.maxAct ?? 0 }) };
+      }
+      if (online.error === 'expired' || online.status === 'expired') {
+        return {
+          ok: false,
+          message: t('lic.expired', {
+            date: online.exp ? new Date(online.exp).toLocaleDateString() : '',
+          }),
+        };
+      }
+      if (online.error === 'code_not_found') return { ok: false, message: t('lic.codeNotFound') };
+      if (online.error === 'invalid_code_format' || online.error === 'code_required') {
+        return { ok: false, message: t('lic.badFormat') };
+      }
+      return { ok: false, message: t('lic.invalid') };
+    }
+
+    const local = await applyOnlineActivation(clean);
+    if (!local.ok) return local;
+    const now = Date.now();
+    confirmLicenseActiveByServer(now);
+    this.settings.licenseLastCheckAt = now;
+    this.settings.licenseKey = clean;
+    setOfflinePolicyBlock(false);
+    this.applyMinVersionPolicy(this.currentLicensePolicy());
+    const notices = [...(online.notices || [])];
+    if (online.notice) notices.push(online.notice);
     await this.saveSettings();
     await this.syncLicenseFacts();
+    await this.maybeShowLicenseNotice(notices);
+    this.notifyLicenseChanged();
+    return local;
+  }
+
+  /** 在线接口连不上时的退路：纯本地激活（验签 → 停用名单 → 试用码最新版检查 → 落盘）。 */
+  private async activateLicenseFallback(
+    clean: string,
+  ): Promise<{ ok: boolean; message: string; revoked?: boolean }> {
+    const res = await activateLicenseOf(clean);
+    if (!res.ok) return res;
+    this.settings.licenseKey = clean;
+    await this.saveSettings();
+    await this.syncLicenseFacts();
+    this.notifyLicenseChanged();
+    return res;
+  }
+
+  /**
+   * 设置页「注销」按钮：清授权状态 + 落盘码 + localStorage 镜像一起清；
+   * 释放服务端设备名额，接口不可用先记入 pending 下次启动补发。
+   */
+  async clearLicense(): Promise<boolean> {
+    const beforeCode = String(this.settings.licenseKey || currentLicenseCode() || '').trim();
+    const beforeInstall = this.ensureLicenseInstallId();
+    const had = clearLicenseOf();
+    setOfflinePolicyBlock(false);
+    setMinVersionBlock(false);
+    if (!had) return false;
+    if (beforeCode) this.queuePendingDeactivate(beforeCode, beforeInstall);
+    this.settings.licenseKey = '';
+    await this.saveSettings();
+    void this.flushPendingDeactivate();
+    await this.syncLicenseFacts();
+    this.notifyLicenseChanged();
     return true;
   }
 
+  /** 设置页「核对」：在线优先，在线接口不可达才退回旧停用名单。 */
+  async recheckRevoked(): Promise<'hit' | 'clear' | 'expired' | 'unknown' | 'skipped'> {
+    const code = currentLicenseCode();
+    if (!code) return 'unknown';
+    const online = await this.reportLicenseCheck({ legacyFallback: false });
+    if (online === 'hit') return 'hit';
+    if (online === 'expired') {
+      const v = getLicenseState();
+      notice(
+        t('lic.expired', { date: v.exp ? new Date(v.exp).toLocaleDateString() : '' }),
+        'error',
+      );
+      this.notifyLicenseChanged();
+      return 'expired';
+    }
+    if (online === 'clear') {
+      notice(t('notice.license.rechecked'));
+      this.notifyLicenseChanged();
+      return 'clear';
+    }
+    if (online !== 'unavailable') {
+      notice(t('notice.license.recheckFailed'), 'error');
+      this.notifyLicenseChanged();
+      return 'unknown';
+    }
+
+    const verdict = await refreshRevoked(code, { force: true });
+    if (verdict === 'hit') {
+      noteRevoked();
+      notice(t('notice.license.revoked', { id: getLicenseState().licenseId || '' }), 'error');
+    } else if (verdict === 'clear') {
+      clearRevokedMark();
+      notice(t('notice.license.rechecked'));
+    } else {
+      notice(
+        t(
+          revokedLastFailure() === 'offline'
+            ? 'notice.license.recheckOffline'
+            : 'notice.license.recheckSource',
+        ),
+        'error',
+      );
+    }
+    this.notifyLicenseChanged();
+    return verdict;
+  }
+
+  /** 记一条待释放的设备名额（清除授权时调用；去重，最多留最近 5 条）。 */
+  queuePendingDeactivate(code: string, installId: string): void {
+    const clean = String(code || '').trim();
+    if (!clean) return;
+    const entry = { code: clean, installId: String(installId || '').trim() };
+    const list = Array.isArray(this.settings.licensePendingDeactivate)
+      ? this.settings.licensePendingDeactivate
+      : [];
+    const next = list.filter((x) => !(x && x.code === entry.code && x.installId === entry.installId));
+    next.push(entry);
+    this.settings.licensePendingDeactivate = next.slice(-5);
+  }
+
+  /** 补发待释放的设备名额；接口不可用就留着，下次启动再试。 */
+  async flushPendingDeactivate(): Promise<void> {
+    const list = Array.isArray(this.settings.licensePendingDeactivate)
+      ? [...this.settings.licensePendingDeactivate]
+      : [];
+    if (!list.length) return;
+    const removed = new Set<string>();
+    for (const item of list) {
+      if (!item || !item.code) continue;
+      const res = await deactivateOnline(
+        item.code,
+        this.licenseMeta(item.installId || this.ensureLicenseInstallId()),
+      );
+      if (res.ok || !this.licenseEndpointUnavailable(res)) removed.add(`${item.installId}\n${item.code}`);
+    }
+    if (!removed.size) return;
+    this.settings.licensePendingDeactivate = (this.settings.licensePendingDeactivate || []).filter(
+      (x) => !removed.has(`${x.installId}\n${x.code}`),
+    );
+    await this.saveData(this.settings);
+  }
+
   /**
-   * 停用名单的后台看守（2026-11-22，与 bz Reader 同口径）。
-   *
-   * **只在启动时查一次**，24 小时内不重复（节流在 data/revoked 里，靠本地
-   * 记下的 `checkedAt`）。反复启停、切库、插件重载都不会把两个 CDN 当接口刷。
-   *
-   * 命中只做两件事：说一句「这枚码已停用」（不弹窗、不打断复习），并把结论
-   * 同步进 data.json——bz 的探针靠那个字段读真实授权状态，否则被封的设备在
-   * 看板上还是「高级版」，封码到底有没有生效就只能靠猜。
-   *
-   * 码本身不删：解封后下次启动自动恢复，用户不必回头翻邮件找码。
+   * 旧停用名单的后台看守——**只作为备用方案**。
+   * 在线授权服务可用时不调用；只有 reportLicenseCheck 确认在线接口不可达后才退回这里。
    */
+  private watchRevoked(): void {
+    const code = currentLicenseCode() || String(this.settings.licenseKey || '').trim();
+    if (!code) return;
+    void refreshRevoked(code, { force: true })
+      .then((verdict) => {
+        if (this.licenseClosed) return;
+        if (verdict === 'hit') {
+          noteRevoked();
+          notice(t('notice.license.revoked', { id: getLicenseState().licenseId || '' }), 'error');
+          this.notifyLicenseChanged();
+        } else if (verdict === 'clear') {
+          clearRevokedMark();
+          this.notifyLicenseChanged();
+        }
+      })
+      .catch(() => {
+        /* 拉名单失败什么都不说：离线用户不该被打扰 */
+      });
+  }
+
+
   /**
    * 检查线上有没有新版本（2026-11-22，与 bz Reader 同款）。
-   *
-   * 三条口径：默认自动查（没有开关）、24 小时最多一次、每个新版本只弹一次。
-   * 失败静默：离线 / 被墙 / 清单坏了，一个字都不说，下次启动再试。
-   *
-   * 延迟 4 秒再查：不跟首帧、停用名单抢网络和注意力。弹窗只提醒「去
-   * Obsidian 设置里检查更新」，不下载、不替换任何文件。
+   * 默认自动查、24 小时最多一次、每个新版本只弹一次；失败静默。
+   * 延迟 4 秒再查：不跟首帧、停用名单抢网络和注意力。
    */
   private async checkUpdateInBackground(): Promise<void> {
     try {
       const state = readUpdateState();
-      /* 不再看 24 小时节流：`ensureLatestVersion` 自己会决定要不要请求，
-         拿到版本后由 `notified` 保证「每个新版本只弹一次」。这里若再加一道
-         `shouldCheck`，试用码用户启动时那次 refresh 刚写热缓存，更新提醒会
-         被误判成「刚查过」而永远不弹。 */
       await new Promise<void>((done) => window.setTimeout(done, 4_000));
       const latest = await ensureLatestVersion();
       if (!latest) return;
-      /* 启动早期网络未必就绪，refreshLicense 那次可能没拿到；这里拿到后
-         同步给授权判定，设置页下一次重绘就是正确状态。 */
       setLatestVersion(latest);
       const current = String(this.manifest?.version || '');
       const checkedAt = Date.now();
@@ -785,34 +1326,12 @@ export default class ReviewPlugin extends Plugin {
         return;
       }
       if (!shouldNotify(state, latest)) return;
-      /* 先记账再弹：弹窗期间崩溃也不会下次启动再骚扰一遍 */
       writeUpdateState({ checkedAt, notified: latest, latest });
       openUpdateNote(current, latest);
     } catch (e) {
-      /* 更新检查是附加功能：出错只记一条 warn，绝不能影响插件启动 */
       console.warn('[bz-review] update check failed:', e);
     }
   }
-
-  private watchRevoked(): void {
-    /* 上次启动的结论先落盘：命中过的设备这次可能 24 小时内不再拉名单 */
-    void this.syncLicenseFacts();
-    const code = this.settings.licenseKey;
-    if (!code) return;
-    void refreshRevoked(code)
-      .then((verdict) => {
-        if (verdict === 'hit') {
-          void import('./core/notice').then(({ notice }) => {
-            notice(t('notice.license.revoked'), 'error');
-          });
-        }
-        if (verdict === 'hit' || verdict === 'clear') void this.syncLicenseFacts();
-      })
-      .catch(() => {
-        /* 拉名单失败什么都不说：离线用户不该被打扰 */
-      });
-  }
-
   /**
    * 把授权事实同步进 data.json（bz 探针读它）。
    *

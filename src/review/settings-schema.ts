@@ -53,6 +53,7 @@ import {
 import { REVIEW_REPO_URL, openExternalUrl } from './ui/links-bridge';
 import { activePurchaseUrl } from './ui/bzr-data';
 import { refreshRevoked, revokedCheckedAt, revokedLastFailure } from '../data/revoked';
+import { getLicenseActions } from '../data/license-actions';
 import { copyReviewData, importFromBzWithConfirm } from '../data/migrate';
 import { isBzPluginEnabled } from '../core/plugin-path';
 import { panelModeOf } from './panel-mode';
@@ -427,9 +428,13 @@ export function reviewSettingsSchema(deps: { app: App; dataManager: ReviewDataMa
                 void (async () => {
                   const code = currentLicenseCode();
                   if (!code) return;
-                  const verdict = await refreshRevoked(code, { force: true });
+                  const actions = getLicenseActions();
+                  const verdict = actions ? await actions.recheck() : await refreshRevoked(code, { force: true });
                   if (verdict === 'hit') notice(t('notice.license.revoked'), 'error');
                   else if (verdict === 'clear') notice(t('notice.license.rechecked'), 'success');
+                  else if (verdict === 'expired') {
+                    /* 在线核对已明确给出过期提示，不再叠一条兜底错误 */
+                  }
                   else
                     notice(
                       t(
@@ -499,10 +504,14 @@ export function reviewSettingsSchema(deps: { app: App; dataManager: ReviewDataMa
                   const code = currentLicenseCode();
                   if (!code) return;
                   retryBtn.disabled = true;
-                  const verdict = await refreshRevoked(code, { force: true });
+                  const actions = getLicenseActions();
+                  const verdict = actions ? await actions.recheck() : await refreshRevoked(code, { force: true });
                   retryBtn.disabled = false;
                   if (verdict === 'hit') notice(t('notice.license.revoked'), 'error');
                   else if (verdict === 'clear') notice(t('notice.license.rechecked'), 'success');
+                  else if (verdict === 'expired') {
+                    /* 在线核对已明确给出过期提示，不再叠一条兜底错误 */
+                  }
                   else
                     notice(
                       t(
@@ -620,7 +629,7 @@ export function reviewSettingsSchema(deps: { app: App; dataManager: ReviewDataMa
                   btn.disabled = true;
                   /* activateLicense 而不是 refreshLicense：首次激活要联网核对
                      停用名单（2026-11-22）。失败不碰当前授权，也不写盘。 */
-                  const res = await activateLicense(code);
+                  const res = (await getLicenseActions()?.activate(code)) ?? (await activateLicense(code));
                   btn.disabled = false;
                   if (res.ok) {
                     const state = getLicenseState();

@@ -60,6 +60,23 @@ let probeOk: Record<SourceId, boolean> | null = null;
 let probeInflight: Promise<void> | null = null;
 let http: (url: string, timeoutMs: number) => Promise<string | null> = defaultHttpGet;
 
+/** 给 Promise 套一层超时（到点 reject Error('timeout')），超时后清掉定时器 */
+export function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = window.setTimeout(() => reject(new Error('timeout')), ms);
+    promise.then(
+      (value) => {
+        window.clearTimeout(timer);
+        resolve(value);
+      },
+      (err: unknown) => {
+        window.clearTimeout(timer);
+        reject(err instanceof Error ? err : new Error(String(err)));
+      },
+    );
+  });
+}
+
 /** 生产通道：requestUrl（移动端可用、免 CORS）。race 兜超时，迟到的结果弃用 */
 async function defaultHttpGet(url: string, timeoutMs: number): Promise<string | null> {
   let timer: number | null = null;

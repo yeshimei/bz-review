@@ -52,6 +52,14 @@ const entMock = vi.hoisted(() => ({
   licenseSummary: vi.fn(() => '摘要'),
   setLatestVersion: vi.fn(),
   setPluginVersion: vi.fn(),
+  getLicenseState: vi.fn(() => ({ paid: true, licenseId: 'ID', exp: 0, checkedAt: 1, offlineBlocked: false, minVersionBlocked: false })),
+  currentLicenseCode: vi.fn(() => ''),
+  applyOnlineActivation: vi.fn(async () => ({ ok: true, message: 'ok' })),
+  confirmLicenseActiveByServer: vi.fn(),
+  clearRevokedMark: vi.fn(),
+  noteRevoked: vi.fn(),
+  setMinVersionBlock: vi.fn(),
+  setOfflinePolicyBlock: vi.fn(),
 }));
 
 const timeMock = vi.hoisted(() => ({
@@ -69,8 +77,21 @@ vi.mock('../src/review/panel-view', () => ({ ReviewPanelView: class { constructo
 vi.mock('../src/review/app', () => ({ reviewApp: { hideOverdueNotice: vi.fn(), embeddedHost: null } }));
 vi.mock('../src/review/reader-api', () => ({ getReviewPlanApi: vi.fn(() => null) }));
 vi.mock('../src/data/entitlement', () => entMock);
-vi.mock('../src/data/revoked', () => ({ refreshRevoked: vi.fn(async () => 'clear'), setRevokedBackend: vi.fn() }));
-vi.mock('../src/data/remote-source', () => ({ probeSources: vi.fn(async () => undefined) }));
+vi.mock('../src/data/revoked', () => ({
+  refreshRevoked: vi.fn(async () => 'clear'),
+  setRevokedBackend: vi.fn(),
+  markRevoked: vi.fn(),
+  markRevokedChecked: vi.fn(),
+  revokedLastFailure: vi.fn(() => null),
+}));
+vi.mock('../src/data/remote-source', () => ({
+  probeSources: vi.fn(async () => undefined),
+  proxyUrl: (u: string) => u,
+  withBust: (u: string) => u,
+  withTimeout: <T,>(p: Promise<T>) => p,
+  fetchFirstValid: vi.fn(async () => null),
+  TIMEOUT_JSON_MS: 9000,
+}));
 vi.mock('../src/review/ui/patrons', () => ({ refreshPatrons: vi.fn(async () => undefined) }));
 vi.mock('../src/review/ui/bzr-data', () => ({ refreshBzrData: vi.fn(async () => undefined) }));
 vi.mock('../src/data/plugin-update', () => ({
@@ -81,6 +102,21 @@ vi.mock('../src/data/plugin-update', () => ({
   writeUpdateState: vi.fn(),
 }));
 vi.mock('../src/core/update-note', () => ({ openUpdateNote: vi.fn() }));
+vi.mock('../src/data/license-api', () => ({
+  activateOnline: vi.fn(async () => ({ ok: true, status: 'active' })),
+  backfillOnline: vi.fn(async () => ({ ok: true, status: 'active' })),
+  checkOnline: vi.fn(async () => ({ ok: true, status: 'active' })),
+  deactivateOnline: vi.fn(async () => ({ ok: true })),
+  licenseApiMeta: vi.fn(() => ({ installId: 'i', plugin: 'review' })),
+}));
+vi.mock('../src/data/license-config', () => ({
+  DEFAULT_LICENSE_API_BASE: 'https://baizai.xyz/lic',
+  LICENSE_CONFIG_TTL_MS: 86400000,
+  currentLicenseApiBase: vi.fn(() => 'https://baizai.xyz/lic'),
+  refreshLicenseApiConfig: vi.fn(async () => ({ ok: false })),
+  setLicenseApiBase: vi.fn((b: string) => b),
+}));
+vi.mock('../src/review/ui/announcement-dialog', () => ({ openAnnouncementDialog: vi.fn() }));
 vi.mock('../src/data/license-mirror', () => ({
   readLicenseMirror: vi.fn(() => 'MIRROR'),
   writeLicenseMirror: vi.fn(),
@@ -190,10 +226,11 @@ describe('插件入口 · onload 注册与设置', () => {
   it('activateLicense 成功/失败与 clearLicense', async () => {
     const p = makePlugin(makeApp());
     p.settings = { ...DEFAULT_SETTINGS };
+    const api = await import('../src/data/license-api');
     const ok = await p.activateLicense(' CODE ');
     expect(ok.ok).toBe(true);
     expect(p.settings.licenseKey).toBe('CODE');
-    entMock.activateLicense.mockResolvedValueOnce({ ok: false, message: 'bad' });
+    vi.mocked(api.activateOnline).mockResolvedValueOnce({ ok: false, error: 'max_activations', maxAct: 2 });
     expect((await p.activateLicense('x')).ok).toBe(false);
     entMock.clearLicense.mockReturnValueOnce(false);
     expect(await p.clearLicense()).toBe(false);
@@ -316,5 +353,131 @@ describe('插件入口 · onload 注册与设置', () => {
     (p as unknown as { watchRevoked(): void }).watchRevoked();
     await Promise.resolve();
     expect(revoked.refreshRevoked).toHaveBeenCalled();
+  });
+it('在线激活：接口不可达会刷新地址后重试成功', async () => {
+    const p = makePlugin(makeApp());
+    p.settings = { ...DEFAULT_SETTINGS };
+    const api = await import('../src/data/license-api');
+    const cfg = await import('../src/data/license-config');
+    const policy = {
+      version: 1, requireOnlineActivation: true, offlineGraceDays: 0,
+      enforceRevocation: true, announcementsEnabled: true, backfillEnabled: true,
+      checkIntervalHours: 6, minPluginVersion: '',
+    };
+    vi.mocked(api.activateOnline)
+      .mockResolvedValueOnce({ ok: false, error: 'offline' })
+      .mockResolvedValueOnce({ ok: true, status: 'active', policy });
+    vi.mocked(cfg.refreshLicenseApiConfig).mockResolvedValueOnce({ ok: true, apiBase: 'https://new.example/lic' });
+    vi.mocked(cfg.setLicenseApiBase).mockReturnValueOnce('https://new.example/lic');
+    const res = await p.activateLicense(' CODE ');
+    expect(res.ok).toBe(true);
+    expect(api.activateOnline).toHaveBeenCalledTimes(2);
+    expect(p.settings.licenseKey).toBe('CODE');
+  });
+
+  it('在线激活：策略禁止离线回退时接口不可达直接拒绝', async () => {
+    const p = makePlugin(makeApp());
+    p.settings = { ...DEFAULT_SETTINGS };
+    const api = await import('../src/data/license-api');
+    const cfg = await import('../src/data/license-config');
+    entMock.applyOnlineActivation.mockClear();
+    vi.mocked(api.activateOnline).mockResolvedValueOnce({ ok: false, error: 'offline' });
+    vi.mocked(cfg.refreshLicenseApiConfig).mockResolvedValueOnce({ ok: false, apiBase: '' });
+    const res = await p.activateLicense('CODE');
+    expect(res.ok).toBe(false);
+    expect(entMock.applyOnlineActivation).not.toHaveBeenCalled();
+  });
+
+  it('在线激活：code_not_found 走 backfill 补录', async () => {
+    const p = makePlugin(makeApp());
+    p.settings = { ...DEFAULT_SETTINGS };
+    const api = await import('../src/data/license-api');
+    vi.mocked(api.activateOnline).mockResolvedValueOnce({ ok: false, error: 'code_not_found' });
+    vi.mocked(api.backfillOnline).mockResolvedValueOnce({ ok: true, status: 'active' });
+    const res = await p.activateLicense('BZP2.code.sig');
+    expect(res.ok).toBe(true);
+    expect(api.backfillOnline).toHaveBeenCalledWith('BZP2.code.sig', expect.anything());
+  });
+
+  it('在线激活：403 revoked 标记停用并弹出服务端公告', async () => {
+    const p = makePlugin(makeApp());
+    p.settings = { ...DEFAULT_SETTINGS };
+    const api = await import('../src/data/license-api');
+    const revoked = await import('../src/data/revoked');
+    const dlg = await import('../src/review/ui/announcement-dialog');
+    vi.mocked(api.activateOnline).mockResolvedValueOnce({
+      ok: false,
+      error: 'revoked',
+      status: 'revoked',
+      revoked: true,
+      codeId: 'BZP-2026-0001',
+      notice: {
+        id: 'ban-1', severity: 'error', title: '已停用', body: '此码已停用',
+        actionLabel: '', actionUrl: 'qq-group:123456', dismissible: false,
+        once: true, priority: 9,
+      },
+    });
+    const res = await p.activateLicense('BAD');
+    expect(res).toMatchObject({ ok: false, revoked: true });
+    expect(revoked.markRevoked).toHaveBeenCalled();
+    expect(dlg.openAnnouncementDialog).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'license:ban-1', severity: 'error', dismissible: false }),
+    );
+  });
+
+  it('在线激活：过期码与设备上限返回对应提示', async () => {
+    const p = makePlugin(makeApp());
+    p.settings = { ...DEFAULT_SETTINGS };
+    const api = await import('../src/data/license-api');
+    vi.mocked(api.activateOnline).mockResolvedValueOnce({ ok: false, error: 'expired', exp: Date.now() - 1000 });
+    expect((await p.activateLicense('OLD')).ok).toBe(false);
+    vi.mocked(api.activateOnline).mockResolvedValueOnce({ ok: false, status: 'device_limit', maxAct: 2 });
+    const res = await p.activateLicense('FULL');
+    expect(res.ok).toBe(false);
+    expect(res.message).toBeTruthy();
+  });
+
+  it('在线核对：公告 once 记账，第二次不再弹窗', async () => {
+    const p = makePlugin(makeApp());
+    p.settings = { ...DEFAULT_SETTINGS, licenseNoticeSeenIds: [] };
+    entMock.currentLicenseCode.mockReturnValue('CODE');
+    const api = await import('../src/data/license-api');
+    const dlg = await import('../src/review/ui/announcement-dialog');
+    const notices = [{
+      id: 'notice-1', severity: 'warning' as const, title: '标题', body: '正文',
+      actionLabel: '', actionUrl: '', dismissible: true, once: true, priority: 3,
+    }];
+    vi.mocked(api.checkOnline)
+      .mockResolvedValueOnce({ ok: true, status: 'active', notices })
+      .mockResolvedValueOnce({ ok: true, status: 'active', notices });
+    expect(await p.recheckRevoked()).toBe('clear');
+    expect(dlg.openAnnouncementDialog).toHaveBeenCalledTimes(1);
+    expect(p.settings.licenseNoticeSeenIds).toContain('notice-1');
+    await p.recheckRevoked();
+    expect(dlg.openAnnouncementDialog).toHaveBeenCalledTimes(1);
+    entMock.currentLicenseCode.mockReturnValue('');
+  });
+
+  it('在线核对：接口不可达按缓存策略锁离线宽限并退回旧停用名单', async () => {
+    const p = makePlugin(makeApp());
+    p.settings = {
+      ...DEFAULT_SETTINGS,
+      licensePolicy: {
+        version: 1, requireOnlineActivation: true, offlineGraceDays: -1,
+        enforceRevocation: true, announcementsEnabled: true, backfillEnabled: true,
+        checkIntervalHours: 6, minPluginVersion: '',
+      },
+    };
+    entMock.currentLicenseCode.mockReturnValue('CODE');
+    const api = await import('../src/data/license-api');
+    const cfg = await import('../src/data/license-config');
+    const revoked = await import('../src/data/revoked');
+    vi.mocked(api.checkOnline).mockResolvedValueOnce({ ok: false, error: 'offline' });
+    vi.mocked(cfg.refreshLicenseApiConfig).mockResolvedValueOnce({ ok: false, apiBase: '' });
+    vi.mocked(revoked.refreshRevoked).mockResolvedValueOnce('clear');
+    expect(await p.recheckRevoked()).toBe('clear');
+    expect(entMock.setOfflinePolicyBlock).toHaveBeenCalledWith(true);
+    expect(revoked.refreshRevoked).toHaveBeenCalled();
+    entMock.currentLicenseCode.mockReturnValue('');
   });
 });

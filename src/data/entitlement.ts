@@ -19,7 +19,7 @@ import { compareVersions } from '../core/version';
 import { isTrialCode, parseLicense, verifyLicense } from './license';
 import type { LicenseFail } from './license';
 import { ensureLatestVersion } from './plugin-update';
-import { checkRevoked, clearRevoked, revokedCheckedAt, revokedCode, revokedDeadAt, builtinRevokedHit, revokedLastFailure } from './revoked';
+import { checkRevoked, clearRevoked, clearRevokedByServer, revokedCheckedAt, revokedCode, revokedDeadAt, revokedSource, builtinRevokedHit, revokedLastFailure } from './revoked';
 import { trustedNow } from './trusted-clock';
 import { t } from '../i18n/strings';
 
@@ -72,6 +72,9 @@ export interface LicenseState {
   checkedAt: number;
   /** 上次验签没过时的原因（'expired' / 'invalid' / …）；过了就是 undefined */
   failReason?: LicenseFail;
+  /** 离线宽限到期 / 最低版本不足的临时锁（由插件按服务端策略设置） */
+  offlineBlocked?: boolean;
+  minVersionBlocked?: boolean;
 }
 
 const EMPTY: LicenseState = { paid: false, checkedAt: 0 };
@@ -89,6 +92,18 @@ let pluginVersion = '';
 
 /** 线上最新版。启动 / 激活 / 更新检查时由 ensureLatestVersion 写入。 */
 let latestVersion = '';
+
+/** 离线宽限到期后的临时锁（按服务端策略 + 上次联网时刻计算） */
+let offlineBlocked = false;
+export function setOfflinePolicyBlock(blocked: boolean): void {
+  offlineBlocked = !!blocked;
+}
+
+/** 低于服务端 minPluginVersion 时的临时锁 */
+let minVersionBlocked = false;
+export function setMinVersionBlock(blocked: boolean): void {
+  minVersionBlocked = !!blocked;
+}
 
 export function setPluginVersion(v: string): void {
   pluginVersion = String(v || '').trim();
@@ -167,7 +182,7 @@ export function setLicenseState(next: LicenseState, code = ''): void {
 }
 
 export function getLicenseState(): LicenseState {
-  return state;
+  return { ...state, offlineBlocked, minVersionBlocked };
 }
 
 /**
@@ -199,7 +214,7 @@ function revokedNow(): boolean {
  * 用户不用回头翻邮件找码。
  */
 export function isPaid(): boolean {
-  return state.paid && !revokedNow() && trialGate() === 'none';
+  return state.paid && !revokedNow() && !offlineBlocked && !minVersionBlocked && trialGate() === 'none';
 }
 
 /**
@@ -216,6 +231,8 @@ export function licenseTierText(): string {
     const id = state.licenseId ? t('tier.revokedId', { id: state.licenseId }) : '';
     return t('tier.revoked', { id });
   }
+  if (offlineBlocked) return t('tier.offlineGrace');
+  if (minVersionBlocked) return t('tier.minVersion');
   /* 试用码要先于「基础版」判断：码还在、只是过期或不是最新版，说「基础版」
      会让用户以为码丢了。过期排在最前面——时间到了比版本更根本。 */
   if (state.trial && state.exp && state.exp <= trustedNow()) {
@@ -492,7 +509,10 @@ export function clearLicense(): boolean {
   if (!cachedCode) return false;
   state = EMPTY;
   cachedCode = '';
-  clearRevoked();
+  offlineBlocked = false;
+  minVersionBlocked = false;
+  /* 旧名单标记随注销清掉；服务端封禁标记保留，避免断网走备用激活又把同一枚被封码贴回来 */
+  if (revokedSource() === 'list') clearRevoked();
   return true;
 }
 
@@ -627,7 +647,68 @@ export async function activateLicense(
     exp: r.payload.exp ?? 0,
     checkedAt: now,
   };
+  offlineBlocked = false;
+  minVersionBlocked = false;
   /* 成功一次就把失败历史清干净：几个月前的一次手滑不该永远挂在档案上 */
+  noteActivateFail(undefined);
+  return { ok: true, message: r.message };
+}
+/**
+ * 在线授权服务确认有效：清掉停用标记与内置快照版本闸门，并通知授权事实落盘。
+ * 只有服务端给出肯定结论后调用；旧名单无权清除方向为 server 的标记。
+ */
+export function confirmLicenseActiveByServer(now = Date.now()): void {
+  clearRevokedByServer(now);
+  notifyFacts();
+}
+
+/** 在线核对确认服务端停用：停用时刻由 revoked.markRevoked 记录，这里只通知事实落盘 */
+export function noteRevoked(): void {
+  notifyFacts();
+}
+
+/** 解封（在线确认有效 / 旧名单 clear）：通知授权事实落盘 */
+export function clearRevokedMark(): void {
+  notifyFacts();
+}
+
+/**
+ * 在线激活成功后的本地落盘：只做签名复核 + 试用码版本检查。
+ * 在线授权服务是唯一权威；这里不查本地停用标记 / 内置快照 / 旧名单。
+ */
+export async function applyOnlineActivation(
+  code: string,
+): Promise<{ ok: boolean; message: string; revoked?: boolean }> {
+  const clean = code.trim();
+  const now = trustedNow();
+  const r = await verifyLicense(clean, now);
+  if (!r.ok || !r.payload) {
+    const fail: ActivateFailLite =
+      r.reason === 'expired' ? 'expired' : r.reason === 'format' || r.reason === 'empty' ? 'format' : 'invalid';
+    noteActivateFail(fail);
+    return { ok: false, message: r.message };
+  }
+  if (isTrialCode(r.payload)) {
+    const latest = await ensureLatestVersion();
+    if (latest) setLatestVersion(latest);
+    if (!latest) return { ok: false, message: t('lic.needLatest') };
+    if (pluginVersion && compareVersions(pluginVersion, latest) < 0) {
+      return { ok: false, message: t('lic.outdated', { now: pluginVersion, latest }) };
+    }
+  }
+  cachedCode = clean;
+  state = {
+    paid: true,
+    trial: isTrialCode(r.payload),
+    name: r.payload.name,
+    licenseId: r.payload.id,
+    patron: r.payload.patron === true,
+    plan: r.payload.plan,
+    exp: r.payload.exp ?? 0,
+    checkedAt: now,
+  };
+  offlineBlocked = false;
+  minVersionBlocked = false;
   noteActivateFail(undefined);
   return { ok: true, message: r.message };
 }

@@ -150,6 +150,8 @@ export const ZH = {
   'tier.trialNeedLatest': '这枚试用码需要联网确认最新版，网络没通 · 请连网后重启。',
   'tier.revoked': '这枚激活码已被停用{id}，高级功能已关闭。',
   'tier.revokedId': '（{id}）',
+  'tier.offlineGrace': '离线时间已超过宽限，请联网核对一次后再使用高级功能。',
+  'tier.minVersion': '当前插件版本过低，请先更新插件后再使用高级功能。',
   'settings.license.state': '当前状态',
   'settings.license.proState': '高级版 · 不限数量',
   'settings.license.baseState': '基础版 · {n} 条上限',
@@ -1251,6 +1253,9 @@ export const ZH = {
   'lic.forever': '永久有效',
   'lic.activated': '已激活{who}，{until}。',
   'lic.verifyError': '验签出错：{reason}',
+  'lic.deviceLimit': '这台设备的激活名额已满（上限 {max} 台）。请先在旧设备上清除授权，或联系作者。',
+  'lic.codeNotFound': '服务端没有这枚码的销售记录。请确认码没有抄错，或联系作者。',
+  'lic.invalid': '激活失败：授权服务返回了未知结果，请稍后重试或联系作者。',
 
   /* ── 出题 / 练习 ─────────────────────────────────────────── */
   'quiz.error.noJson': '无法从 AI 响应中提取有效的 JSON',
@@ -1803,6 +1808,8 @@ export const ZH = {
   'announce.onceNote': '只弹一次，可在更新日志里回看',
   'announce.video': '打开视频',
   'announce.image': '公告图片',
+  'announce.licenseOpen': '打开',
+  'announce.licenseNotice': '授权服务公告',
   'support.close': '关闭支持作者',
 
   /* ── 复习面板：到期 / 阶段标签 ───────────────────────────── */

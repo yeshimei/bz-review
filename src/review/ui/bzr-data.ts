@@ -174,6 +174,10 @@ export interface BzrAnnouncement {
   /** 标题下的一句摘要 */
   summary?: BzrL10n;
   blocks: BzrAnnouncementBlock[];
+  /** 授权服务定向公告的级别（缺省 info）；决定弹窗强调色 */
+  severity?: 'info' | 'warning' | 'error';
+  /** false = 不可主动关闭（带动作按钮时只能点动作收场）；缺省 true */
+  dismissible?: boolean;
 }
 
 export interface BzrData {
