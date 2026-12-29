@@ -48,6 +48,7 @@ function makeDM(items: ReviewItem[]) {
   };
 }
 
+const reviewLeaf = { view: { getViewType: () => 'bzrv-review-panel' } };
 const app = {
   vault: {
     getAbstractFileByPath: vi.fn(() => null),
@@ -57,7 +58,7 @@ const app = {
   },
   workspace: {
     on: vi.fn(() => ({ unload: () => {} })),
-    activeLeaf: { view: { getViewType: () => 'bzrv-review-panel' } },
+    getMostRecentLeaf: vi.fn(() => reviewLeaf),
   },
   metadataCache: { on: vi.fn(() => ({ unload: () => {} })), getFileCache: vi.fn(() => null) },
 } as never;
@@ -183,10 +184,10 @@ describe('复习核心应用 · 队列/工具', () => {
     reviewApp._reviewBar = { close };
     reviewApp.hideReviewBar();
     expect(close).toHaveBeenCalled();
-    const ws = (app as unknown as { workspace: { activeLeaf: { view: { getViewType: () => string } } } }).workspace;
-    ws.activeLeaf.view.getViewType = () => 'markdown';
+    const ws = (app as unknown as { workspace: { getMostRecentLeaf: () => { view: { getViewType: () => string } } } }).workspace;
+    ws.getMostRecentLeaf().view.getViewType = () => 'markdown';
     expect(reviewApp.panelOnScreen()).toBe(false);
-    ws.activeLeaf.view.getViewType = () => 'bzrv-review-panel';
+    ws.getMostRecentLeaf().view.getViewType = () => 'bzrv-review-panel';
     expect(reviewApp.panelOnScreen()).toBe(true);
     reviewApp.stopReviewLoops();
     expect(reviewApp._pendingRound).toBeNull();

@@ -159,8 +159,9 @@ function selectNoteRange(app: App, card: OriginCardLike, tries = 6): void {
       if (tries > 0) window.setTimeout(() => selectNoteRange(app, card, tries - 1), 60);
       return;
     }
-    const leaf = app.workspace.activeLeaf as unknown as { view?: { editor?: MarkdownEditorLike } } | null;
-    const editor = leaf?.view?.editor;
+    /* 社区预审 1.4.0：activeLeaf 已弃用，改取最近激活的 leaf（旧版没有该方法就放弃选段） */
+    const view = app.workspace.getMostRecentLeaf?.()?.view as unknown as { editor?: MarkdownEditorLike } | null | undefined;
+    const editor = view?.editor;
     if (!editor || typeof editor.offsetToPos !== 'function') {
       if (tries > 0) window.setTimeout(() => selectNoteRange(app, card, tries - 1), 60);
       return;

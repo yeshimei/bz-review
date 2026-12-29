@@ -1496,13 +1496,9 @@ export const reviewApp = {
          就算面板在眼前。offsetParent 为 null 时多半是宿主被隐藏了。 */
       const host = this.embeddedHost;
       if (host) return host.isConnected && host.offsetParent !== null;
-      /* activeLeaf 是官方 lint 的 no-deprecated 豁免项：minAppVersion 1.7.2 下无等价替代
-         （要的正是「当前标签页」这个语义，getActiveViewOfType 只认 ItemView，覆盖不到）。
-         这里用局部结构类型读同一字段，行为不变，也不带 deprecated 类型标记。 */
-      const ws = getApp()?.workspace as
-        | { activeLeaf?: { view?: { getViewType?: () => string } } }
-        | undefined;
-      return !!ws?.activeLeaf && ws.activeLeaf.view?.getViewType?.() === REVIEW_VIEW_TYPE;
+      /* 社区预审 1.4.0：activeLeaf 已弃用，改问 getMostRecentLeaf（最近激活的 leaf） */
+      const leaf = getApp()?.workspace.getMostRecentLeaf?.();
+      return !!leaf && leaf.view?.getViewType?.() === REVIEW_VIEW_TYPE;
     } catch {
       return false;
     }
