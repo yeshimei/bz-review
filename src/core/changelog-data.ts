@@ -56,6 +56,25 @@ export function releaseEntryCount(release: ChangelogRelease): number {
  */
 export const CHANGELOG_RELEASES: readonly ChangelogRelease[] = [
   {
+    version: '1.4.0',
+    date: '2026-12-29',
+    added: [
+      { domain: '原文链接', text: '复习卡答案面多一个「原文」按钮，按来源直接打开书内划线、笔记选段、PDF 页码或外部链接。' },
+      { domain: '来源编辑', text: '制卡和编辑面板能给卡片设置、更换或清除来源，卡牌列表、卡片详情和复习顶栏也显示可点的来源行。' },
+      { domain: '打乱选项', text: '设置里新增「打乱选项顺序」开关，默认打开，做题卡、做题冲刺和做题练习都会随机打乱每题选项。' },
+      { domain: 'A-D 选答案', text: '做题卡也能用 A-D 键选选项，和做题练习、做题冲刺的键位一致。' },
+    ],
+    improved: [
+      { domain: '做题快捷键', text: '做题练习里用鼠标点过选项、提交或下一题后，1-4、A-D 和 Enter 键照常能作答。' },
+      { domain: '出题顺序开关', text: '「打乱出题顺序」挪成独立开关，关掉「用做题测难度」也照样能改。' },
+      { domain: '筛选框输入', text: '管理页队列的筛选框打字时不再打断中文输入法组字。' },
+      { domain: '手动卡标题', text: '手动制卡时抽认卡标题可以留空，留空就取正文第一句，确认页不再提示预计发送多少字。' },
+      { domain: '手动卡标签', text: '手动创建的卡片标签统一显示「手动」。' },
+      { domain: '启动更快', text: '启动时验码与界面注册改为并行，首屏视口测量挪到下一帧，打开插件少等一拍。' },
+      { domain: '工作台联动', text: 'bz home 工作台可以直接给卡片评级，或一键打开做题练习。' },
+    ],
+  },
+  {
     version: '1.3.0',
     date: '2026-12-13',
     added: [

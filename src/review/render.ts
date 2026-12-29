@@ -812,6 +812,8 @@ function mgrRowHtml(it: ReviewItem, ctx: { now: number; selected: readonly strin
     ? origin?.label || t('cs.manualCreated')
     : [chapter, mode, t('mgr.reviewTimes', { n: reviews })].filter(Boolean).join(' · ');
   const badges: string[] = [`<span class="bzrv-mgr-bdg is-mode">${esc(mode)}</span>`];
+  /* 与卡片视图同口径：副行改成来源后，复习次数改挂徽章，不然分类视图里看不到 */
+  if (cardLike && reviews > 0) badges.push(`<span class="bzrv-mgr-bdg">${esc(t('mgr.reviewTimes', { n: reviews }))}</span>`);
   if (it.card?.manual) badges.push(`<span class="bzrv-mgr-bdg">${t('mgr.manual')}</span>`);
   if (it.card?.reverseOf) badges.push(`<span class="bzrv-mgr-bdg">${t('mgr.reverseBadge')}</span>`);
   if (state === 'done') badges.push(`<span class="bzrv-mgr-bdg is-done">${t('due.done')}</span>`);

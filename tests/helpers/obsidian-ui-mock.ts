@@ -1,5 +1,5 @@
 /**
- * bill UI 冒烟测试用的 obsidian 运行时替身。
+ * bz review UI 冒烟测试用的 obsidian 运行时替身。
  *
  * 只补视图构造/渲染会碰到的表面：Modal、ItemView、Setting、Notice 等。
  * 具体业务断言不放这里，测试文件自行决定。
@@ -199,7 +199,7 @@ export class WorkspaceLeaf {
   app: unknown = {};
   constructor(app?: unknown) { this.app = app ?? {}; }
   detach(): void {}
-  getViewState(): { type: string } { return { type: 'bz-bill-shell' }; }
+  getViewState(): { type: string } { return { type: 'bzrv-review-panel' }; }
 }
 
 /** 插件基类桩：只补 onload 注册与 data.json 读写用到的最小表面。 */
@@ -240,8 +240,8 @@ export class ItemView extends Component {
     this.leaf = leaf;
     this.app = (leaf as unknown as { app?: unknown }).app ?? {};
   }
-  getViewType(): string { return 'bz-bill-shell'; }
-  getDisplayText(): string { return 'bz bill'; }
+  getViewType(): string { return 'bzrv-review-panel'; }
+  getDisplayText(): string { return 'bz review'; }
   async onOpen(): Promise<void> {}
   async onClose(): Promise<void> {}
   addAction(): HTMLElement { return document.createElement('div'); }
@@ -250,7 +250,7 @@ export class ItemView extends Component {
 export const Platform = { isDesktop: true, isMobile: false, isMobileApp: false };
 export const setIcon = (): void => {};
 export const setTooltip = (): void => {};
-export const getIconIds = (): string[] => ['wallet', 'search', 'chevron-down', 'x', 'check', 'tag', 'calendar'];
+export const getIconIds = (): string[] => ['search', 'chevron-down', 'x', 'check', 'tag', 'calendar'];
 export const MarkdownRenderer = {
   render: async (): Promise<void> => {},
   renderMarkdown: async (): Promise<void> => {},

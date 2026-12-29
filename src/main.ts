@@ -141,7 +141,8 @@ export default class ReviewPlugin extends Plugin {
     /** 契约版本：v2 quota()；v3 embedInto()；v4 setDefaultCardMethod() / focusCard()；
      *  v5 openCardFlow()——统一制卡流程搬进 Review，Reader 只交来源；
      *  v6 openReaderFlow()——从阅读器整条流程（选书 / 挑范围 / AI 挑）也归 Review，
-     *  Reader 只留内容接口。 */
+     *  Reader 只留内容接口；
+     *  v7 rateCard() / openPanel() / openQuizPractice()——工作台联动：评级、开面板、开做题练习。 */
     version: 7,
     /** 工作台联动（契约 v7）：按卡片 id 评级（排期与面板内同一套） */
     rateCard: async (cardId: string, rating: 'again' | 'hard' | 'good' | 'easy'): Promise<{ ok: boolean; message?: string }> => {
@@ -778,7 +779,7 @@ export default class ReviewPlugin extends Plugin {
     resetAIProviderCache();
   }
 
-/** 在线授权：设备安装标识（首次生成后落盘，服务端按它认设备名额） */
+  /** 在线授权：设备安装标识（首次生成后落盘，服务端按它认设备名额） */
   private ensureLicenseInstallId(): string {
     const cur = String(this.settings.licenseInstallId || '').trim();
     if (cur) return cur;
@@ -1305,7 +1306,6 @@ export default class ReviewPlugin extends Plugin {
         /* 拉名单失败什么都不说：离线用户不该被打扰 */
       });
   }
-
 
   /**
    * 检查线上有没有新版本（2026-11-22，与 bz Reader 同款）。

@@ -465,7 +465,7 @@ export const reviewApp = {
     const finalBefore = outcome.before;
     const fuzzedDays = outcome.fuzzedDays;
     const itemName = outcome.itemName;
-    if (!finalDecision || !finalBefore) return { ok: false, message: '未写入' }; // updateItem 未触发回调（条目被并发删除等）
+    if (!finalDecision || !finalBefore) return { ok: false, message: t('app.notSaved') }; // updateItem 未触发回调（条目被并发删除等）
 
     /* 写盘后排期已变：丢掉 F9 的条目快照，别让紧接着的 vault modify 单文件染色
        拿评级前的 stage/逾期态去画树（下一次单文件刷新会重读，60s 轮询也会补）。 */
@@ -510,12 +510,12 @@ export const reviewApp = {
     const app = getApp();
     this.ensure(app);
     const dm = this.dataManager;
-    if (!dm) return { ok: false, message: 'bz Review 未就绪' };
+    if (!dm) return { ok: false, message: t('app.notReady') };
     const id = String(cardId ?? '').trim();
-    if (!id) return { ok: false, message: '未找到目标卡片' };
+    if (!id) return { ok: false, message: t('app.cardNotFound') };
     const items = await dm.loadItems();
     const item = items.find((i) => i.id === id) ?? items.find((i) => i.filePath === id);
-    if (!item) return { ok: false, message: '未找到目标卡片' };
+    if (!item) return { ok: false, message: t('app.cardNotFound') };
     return this.markReview(item.filePath, rating, { silent: true });
   },
 

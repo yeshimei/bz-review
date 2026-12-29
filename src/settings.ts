@@ -169,8 +169,6 @@ export default interface BzSettings {
   reviewRemindAt: string;
   /** 上次提醒的日期（YYYY-MM-DD，防一天弹多次；用户看不到） */
   reviewRemindLast: string;
-  /** 低配/纯文字：分析改走文字报告，不跑动效 */
-  reviewAnalysisPlain: boolean;
   /** 旧「做题每轮抽题比例」（1/3、1/2…）。2026-12-12 起划线卡做题改由
    *  quizReviewScope（一半 / 全部）决定题量；本字段只兼容老数据，不再生效。 */
   reviewCardQuizRatio: number;
@@ -335,7 +333,6 @@ export const DEFAULT_SETTINGS: BzSettings = {
   reviewOrder: 'due-first',
   reviewRemindAt: '',
   reviewRemindLast: '',
-  reviewAnalysisPlain: false,
   reviewCardQuizRatio: 3,
   reviewClozeStyle: 'input',
   reviewClozePunctFilter: false,

@@ -381,6 +381,32 @@ export function reviewSettingsSchema(deps: { app: App; dataManager: ReviewDataMa
     }
   };
 
+  /**
+   * 核对停用名单并给出结论提示：状态行「核对」与「上次核对」行「重试」共用。
+   * 走在线动作（getLicenseActions）时 recheck() 自己已经弹过结论，这里不再叠一条。
+   */
+  const recheckAndNotify = async (): Promise<void> => {
+    const code = currentLicenseCode();
+    if (!code) return;
+    const actions = getLicenseActions();
+    if (actions) {
+      await actions.recheck();
+      return;
+    }
+    const verdict = await refreshRevoked(code, { force: true });
+    if (verdict === 'hit') notice(t('notice.license.revoked'), 'error');
+    else if (verdict === 'clear') notice(t('notice.license.rechecked'), 'success');
+    else
+      notice(
+        t(
+          revokedLastFailure() === 'offline'
+            ? 'notice.license.recheckOffline'
+            : 'notice.license.recheckSource',
+        ),
+        'error',
+      );
+  };
+
   const ACCENT_NAME = t('settings.ui.accent');
   const ACCENT_DESC = t('settings.ui.accentDesc');
   const ACCENT_HELP = t('settings.ui.accentHelp');
@@ -426,24 +452,7 @@ export function reviewSettingsSchema(deps: { app: App; dataManager: ReviewDataMa
               paint();
               recheckBtn.addEventListener('click', () => {
                 void (async () => {
-                  const code = currentLicenseCode();
-                  if (!code) return;
-                  const actions = getLicenseActions();
-                  const verdict = actions ? await actions.recheck() : await refreshRevoked(code, { force: true });
-                  if (verdict === 'hit') notice(t('notice.license.revoked'), 'error');
-                  else if (verdict === 'clear') notice(t('notice.license.rechecked'), 'success');
-                  else if (verdict === 'expired') {
-                    /* 在线核对已明确给出过期提示，不再叠一条兜底错误 */
-                  }
-                  else
-                    notice(
-                      t(
-                        revokedLastFailure() === 'offline'
-                          ? 'notice.license.recheckOffline'
-                          : 'notice.license.recheckSource',
-                      ),
-                      'error',
-                    );
+                  await recheckAndNotify();
                   /* 结论可能刚把授权翻成基础版（或反过来）：状态行与「高级版」行一起重绘。 */
                   ctx.refreshVisibility();
                   paint();
@@ -501,26 +510,9 @@ export function reviewSettingsSchema(deps: { app: App; dataManager: ReviewDataMa
               paint();
               retryBtn.addEventListener('click', () => {
                 void (async () => {
-                  const code = currentLicenseCode();
-                  if (!code) return;
                   retryBtn.disabled = true;
-                  const actions = getLicenseActions();
-                  const verdict = actions ? await actions.recheck() : await refreshRevoked(code, { force: true });
+                  await recheckAndNotify();
                   retryBtn.disabled = false;
-                  if (verdict === 'hit') notice(t('notice.license.revoked'), 'error');
-                  else if (verdict === 'clear') notice(t('notice.license.rechecked'), 'success');
-                  else if (verdict === 'expired') {
-                    /* 在线核对已明确给出过期提示，不再叠一条兜底错误 */
-                  }
-                  else
-                    notice(
-                      t(
-                        revokedLastFailure() === 'offline'
-                          ? 'notice.license.recheckOffline'
-                          : 'notice.license.recheckSource',
-                      ),
-                      'error',
-                    );
                   ctx.refreshVisibility();
                   paint();
                   setting.settingEl.dispatchEvent(
@@ -1131,14 +1123,7 @@ export function reviewSettingsSchema(deps: { app: App; dataManager: ReviewDataMa
             binding: { key: 'reviewRemindAt' },
             placeholder: t('settings.schedule.remindPlaceholder'),
           },
-          {
-            /* 低配机 / 远程桌面：16 幕动效是负担，直接给文字报告。 */
-            type: 'toggle',
-            name: t('settings.schedule.plainAnalysis'),
-            desc: t('settings.schedule.plainAnalysisDesc'),
-            binding: { key: 'reviewAnalysisPlain' },
-          },
-          // Anki 式学习步骤：新卡当天的短重复（默认 1m 10m）。参照 Anki 官方设计——
+          // Anki 式学习步骤（新卡当天的短重复：默认 1m 10m）。参照 Anki 官方设计——
           // Good 进下一步、Again 回第一步、Hard 取前两步均值、Easy 直接毕业；只在建档当天有效。
           {
             type: 'text',

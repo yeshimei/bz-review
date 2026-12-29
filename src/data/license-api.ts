@@ -10,7 +10,7 @@
  *   · 本地签名仍由 data/license 判定；这里把「谁在什么设备上激活/启动」
  *     记到服务端，并把服务端策略与公告带回来。请求体里的 code 用于服务端
  *     验签（服务端只落 code_id，不保存码原文）。
- *   · 网络失败返回 offline / timeout，不抛异常；是否阻断由 plugin.ts 决定。
+ *   · 网络失败返回 offline / timeout，不抛异常；是否阻断由 src/main.ts 决定。
  *     服务端 5xx / 坏响应返回 server_error，其它非 2xx 返回 http_<状态码>。
  *   · 只传 installId / vaultId / 平台 / 版本 / 语言 / 时区与库显示名，
  *     不传库路径、笔记内容。vaultLabel 是库显示名，已写进 PRIVACY.md。

@@ -2,9 +2,8 @@
  * bz 组件库 · 主面板标记与定位（src/core/ui/main-panel.ts）
  *
  * 各域「卡片式主界面」的根元素统一挂 .bzrv-main-panel（HTML 模板里直接写类，
- * 或建节点后 classList.add）。只为两件事服务：
- *   1. 通用全屏命令（core/ui/global-fullscreen）：找出当前最上层的那扇窗口放大；
- *   2. 首页返回总线（core/home-return）：判断「从首页点进来的功能还开着没有」。
+ * 或建节点后 classList.add）。只为一件事服务：
+ *   1. 通用全屏命令（core/ui/global-fullscreen）：找出当前最上层的那扇窗口放大。
  *
  * 约定：只标**主面板根**——二级弹层、报告层、分析特刊不标；桌宠不是「窗口」
  * 语义，不标。番茄钟算首页功能（关闭后要能回首页），照挂主面板标记，但另挂

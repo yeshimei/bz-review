@@ -17,7 +17,7 @@
  */
 import { compareVersions } from '../core/version';
 import { isTrialCode, parseLicense, verifyLicense } from './license';
-import type { LicenseFail } from './license';
+import type { LicenseFail, LicensePayload } from './license';
 import { ensureLatestVersion } from './plugin-update';
 import { checkRevoked, clearRevoked, clearRevokedByServer, revokedCheckedAt, revokedCode, revokedDeadAt, revokedSource, builtinRevokedHit, revokedLastFailure } from './revoked';
 import { trustedNow } from './trusted-clock';
@@ -81,6 +81,20 @@ const EMPTY: LicenseState = { paid: false, checkedAt: 0 };
 
 let state: LicenseState = EMPTY;
 let cachedCode = '';
+
+/** 验签通过的 payload → 已付费状态（刷新 / 激活 / 在线激活三处共用一份拼装）。 */
+function paidState(payload: LicensePayload, trial: boolean, now: number): LicenseState {
+  return {
+    paid: true,
+    trial,
+    name: payload.name,
+    licenseId: payload.id,
+    patron: payload.patron === true,
+    plan: payload.plan,
+    exp: payload.exp ?? 0,
+    checkedAt: now,
+  };
+}
 
 /**
  * 当前插件版本（manifest.version）。main.ts 启动时注入。
@@ -546,16 +560,7 @@ export async function refreshLicense(code: string, commitFailure = true): Promis
     return state;
   }
   cachedCode = code;
-  state = {
-    paid: true,
-    trial: isTrialCode(r.payload),
-    name: r.payload.name,
-    licenseId: r.payload.id,
-    patron: r.payload.patron === true,
-    plan: r.payload.plan,
-    exp: r.payload.exp ?? 0,
-    checkedAt: now,
-  };
+  state = paidState(r.payload, isTrialCode(r.payload), now);
   /* 试用码要联网确认最新版。等这一次：isPaid() 首帧就要正确结论，
      先放行再锁会闪一下；永久码不走这里，启动不受影响。 */
   if (state.trial) {
@@ -627,7 +632,8 @@ export async function activateLicense(
     };
   }
 
-  if (isTrialCode(r.payload)) {
+  const trial = isTrialCode(r.payload);
+  if (trial) {
     const latest = await ensureLatestVersion();
     if (latest) setLatestVersion(latest);
     if (!latest) return { ok: false, message: t('lic.needLatest') };
@@ -637,16 +643,7 @@ export async function activateLicense(
   }
 
   cachedCode = clean;
-  state = {
-    paid: true,
-    trial: isTrialCode(r.payload),
-    name: r.payload.name,
-    licenseId: r.payload.id,
-    patron: r.payload.patron === true,
-    plan: r.payload.plan,
-    exp: r.payload.exp ?? 0,
-    checkedAt: now,
-  };
+  state = paidState(r.payload, trial, now);
   offlineBlocked = false;
   minVersionBlocked = false;
   /* 成功一次就把失败历史清干净：几个月前的一次手滑不该永远挂在档案上 */
@@ -688,7 +685,8 @@ export async function applyOnlineActivation(
     noteActivateFail(fail);
     return { ok: false, message: r.message };
   }
-  if (isTrialCode(r.payload)) {
+  const trial = isTrialCode(r.payload);
+  if (trial) {
     const latest = await ensureLatestVersion();
     if (latest) setLatestVersion(latest);
     if (!latest) return { ok: false, message: t('lic.needLatest') };
@@ -697,16 +695,7 @@ export async function applyOnlineActivation(
     }
   }
   cachedCode = clean;
-  state = {
-    paid: true,
-    trial: isTrialCode(r.payload),
-    name: r.payload.name,
-    licenseId: r.payload.id,
-    patron: r.payload.patron === true,
-    plan: r.payload.plan,
-    exp: r.payload.exp ?? 0,
-    checkedAt: now,
-  };
+  state = paidState(r.payload, trial, now);
   offlineBlocked = false;
   minVersionBlocked = false;
   noteActivateFail(undefined);
