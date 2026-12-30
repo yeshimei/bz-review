@@ -291,6 +291,13 @@ describe('插件入口 · onload 注册与设置', () => {
     await api.focusCard('k');
     expect(reviewMock.openReviewPanel).toHaveBeenCalled();
     expect(await api.updateCard?.('k', {})).toBeUndefined();
+    expect(api.version).toBe(9);
+    expect(Array.isArray(api.manifest())).toBe(true);
+    expect(api.commands()).toEqual([]);
+    expect(api.command('review-open')).toBe(false);
+    expect((await api.invoke('no-such-action')).ok).toBe(false);
+    const viaCall = await api.invoke('call', { method: 'quota' });
+    expect(viaCall).toMatchObject({ ok: true, data: { used: 0, limit: 0, remaining: 0, full: false } });
   });
 
   it('embedInto 挂载、清理幂等；无 ui 时返回空函数', () => {

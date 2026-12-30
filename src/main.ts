@@ -95,6 +95,9 @@ import { getReviewPlanApi } from './review/reader-api';
 import type { ReviewAddSummary, ReviewCardInput, ReviewNoteStatus } from './review/reader-api';
 import { ReviewPanelView } from './review/panel-view';
 import { reviewApp } from './review/app';
+import { deckOf } from './review/deck';
+import { computeStats } from './review/stats';
+import { forecastLoad, partitionQueue, DEFAULT_R_THRESHOLD } from './review/queue';
 import type { CardMode } from './review/card-ai';
 import { defaultCardMethod } from './review/card-mode';
 import { REVIEW_VIEW_TYPE } from './review/panel-mode';
@@ -142,8 +145,100 @@ export default class ReviewPlugin extends Plugin {
      *  v6 openReaderFlow()——从阅读器整条流程（选书 / 挑范围 / AI 挑）也归 Review，
      *  Reader 只留内容接口；
      *  v7 rateCard() / openPanel() / openQuizPractice()——工作台联动：评级、开面板、开做题练习；
-     *  v8 startRound()——工作台按逾期 / 今天 / 牌组直接开始本轮。 */
-    version: 8,
+     *  v8 startRound()——工作台按逾期 / 今天 / 牌组直接开始本轮；
+     *  v9 全量门面：书库条目读取 / 牌组 / 统计 / 预测 / 撤销 / 命令 / 通用 invoke。 */
+    version: 9,
+    /** 列出本插件注册的全部命令（完整 id + 名称），新工作台组件可直接 command 调用 */
+    commands: (): Array<{ id: string; name: string }> => {
+      const reg = (this.app as unknown as { commands?: { listCommands?: () => Array<{ id: string; name: string }> } }).commands;
+      return (reg?.listCommands?.() ?? [])
+        .filter((c) => c.id.startsWith('bz-review:'))
+        .map((c) => ({ id: c.id, name: c.name }));
+    },
+    /** 执行一条本插件命令；接受完整 id 或短 id；返回命令是否存在 */
+    command: (id: string): boolean => {
+      const raw = String(id ?? '').trim();
+      if (!raw) return false;
+      const full = raw.startsWith('bz-review:') ? raw : `bz-review:${raw}`;
+      const reg = (this.app as unknown as { commands?: { listCommands?: () => Array<{ id: string; name: string }>; executeCommandById?: (id: string) => unknown } }).commands;
+      if (!(reg?.listCommands?.() ?? []).some((c) => c.id === full)) return false;
+      reg?.executeCommandById?.(full);
+      return true;
+    },
+    /** 读取全部复习条目（笔记 + 划线卡），原样返回数据层结构 */
+    items: async () => {
+      ensureReview(this.app);
+      const dm = reviewApp.dataManager;
+      if (!dm) {
+        reviewApp.ensure(this.app);
+        return (await reviewApp.dataManager?.loadItems()) ?? [];
+      }
+      return dm.loadItems();
+    },
+    /** 牌组清单及条目数（与面板 deckOf 口径一致） */
+    decks: async () => {
+      ensureReview(this.app);
+      reviewApp.ensure(this.app);
+      const items = (await reviewApp.dataManager?.loadItems()) ?? [];
+      const map = new Map<string, { name: string; total: number; cards: number; notes: number }>();
+      for (const item of items) {
+        const name = deckOf(item) || '未分组';
+        const entry = map.get(name) ?? { name, total: 0, cards: 0, notes: 0 };
+        entry.total += 1;
+        if (item.kind === 'card' || item.card) entry.cards += 1;
+        else entry.notes += 1;
+        map.set(name, entry);
+      }
+      return [...map.values()].sort((a, b) => b.total - a.total || a.name.localeCompare(b.name, 'zh'));
+    },
+    /** 条目汇总：总数 / 逾期 / 今天 / 未来 / 已完成 / 连续天数等 */
+    summary: async () => {
+      ensureReview(this.app);
+      reviewApp.ensure(this.app);
+      const items = (await reviewApp.dataManager?.loadItems()) ?? [];
+      const cols = partitionQueue(items, DEFAULT_R_THRESHOLD, []);
+      return {
+        ...computeStats(items),
+        total: items.length,
+        active: items.filter((i) => !i.completed).length,
+        completed: items.filter((i) => i.completed).length,
+        overdue: cols.overdue.length,
+        today: cols.today.length,
+        future: cols.future.length,
+      };
+    },
+    /** 未来 N 天复习负载预测 */
+    forecast: async (days = 30) => {
+      ensureReview(this.app);
+      reviewApp.ensure(this.app);
+      const items = (await reviewApp.dataManager?.loadItems()) ?? [];
+      const n = Number.isFinite(Number(days)) ? Math.max(1, Math.min(365, Math.round(Number(days)))) : 30;
+      return forecastLoad(items, n);
+    },
+    /** 打开逾期条目（复用面板原有跳转逻辑） */
+    openOverdue: async (): Promise<void> => {
+      ensureReview(this.app);
+      await openReviewPanel(this.app);
+      await reviewApp.autoJumpOverdue();
+    },
+    /** 撤销上一次评级 */
+    undoLastRating: async (): Promise<boolean> => {
+      ensureReview(this.app);
+      return reviewApp.undoLastRating();
+    },
+    /** 按笔记路径评级（与复习面板同一套排期） */
+    ratePath: async (filePath: string, rating: 'again' | 'hard' | 'good' | 'easy'): Promise<{ ok: boolean; message?: string }> => {
+      ensureReview(this.app);
+      return reviewApp.markReview(filePath, rating);
+    },
+    /** 当前设置快照 */
+    getSettings: () => ({ ...getSettings() }),
+    /** 写入设置并落盘（与设置面板同一套保存） */
+    setSettings: async (patch: Record<string, unknown>): Promise<{ ok: boolean }> => {
+      if (patch && typeof patch === 'object') Object.assign(this.settings, patch);
+      await this.saveSettings();
+      return { ok: true };
+    },
     /** 工作台联动（契约 v8）：按范围 / 牌组直接开始本轮；未来列只打开面板不提前复习 */
     startRound: async (opts: { scope?: string; deck?: string } = {}): Promise<{ started: boolean; message?: string }> => {
       ensureReview(this.app);
@@ -292,6 +387,64 @@ export default class ReviewPlugin extends Plugin {
       ui.embeddedCleanup = cleanup;
       return cleanup;
     },
+    /** 通用动作入口：按 action 调用本门面的任意方法（camelCase 或 kebab-case）；
+     *  参数用 payload.args 传数组，常用动作支持命名参数。 */
+    invoke: async (action: string, payload: Record<string, unknown> = {}) => {
+      const p = payload && typeof payload === 'object' ? payload : {};
+      const key = String(action ?? '').trim().replace(/-([a-z])/g, (_m, c: string) => c.toUpperCase());
+      const api = this.reviewApi as unknown as Record<string, unknown>;
+      const text = (v: unknown): string => typeof v === 'string' ? v : typeof v === 'number' ? String(v) : '';
+      let args: unknown[];
+      switch (key) {
+        case 'command': args = [text(p.id)]; break;
+        case 'setSettings': args = [p.patch ?? p]; break;
+        case 'forecast': args = [p.days ?? 30]; break;
+        case 'startRound': args = [{ ...(typeof p.scope === 'string' && p.scope ? { scope: p.scope } : {}), ...(typeof p.deck === 'string' && p.deck ? { deck: p.deck } : {}) }]; break;
+        case 'rateCard': args = [text(p.id ?? p.cardId), text(p.rating)]; break;
+        case 'ratePath': args = [text(p.filePath ?? p.path), text(p.rating)]; break;
+        case 'focusCard': args = [text(p.key)]; break;
+        case 'addCards': args = [Array.isArray(p.cards) ? p.cards : []]; break;
+        case 'openCardFlow': args = [p.opts ?? p]; break;
+        case 'openReaderFlow': args = [{ ...(typeof p.bookId === 'string' && p.bookId ? { bookId: p.bookId } : {}) }]; break;
+        case 'hasNote': args = [text(p.path)]; break;
+        case 'statusOf': args = [Array.isArray(p.paths) ? p.paths : []]; break;
+        case 'setDefaultCardMethod': args = [text(p.mode)]; break;
+        case 'call': {
+          const method = text(p.method).trim();
+          if (!method || typeof api[method] !== 'function' || method === 'invoke') {
+            return { ok: false, message: `不支持的动作：${action}` };
+          }
+          args = Array.isArray(p.args) ? p.args : [];
+          break;
+        }
+        default:
+          if (Array.isArray(p.args)) args = p.args;
+          else if ('arg' in p) args = [p.arg];
+          else args = Object.keys(p).length ? [p] : [];
+      }
+      const method = key === 'call' ? text(p.method).trim() : key;
+      const fn = api[method];
+      if (!fn || typeof fn !== 'function' || method === 'invoke') {
+        return { ok: false, message: `不支持的动作：${action}` };
+      }
+      try {
+        const value: unknown = await (fn as (...a: unknown[]) => unknown).apply(this.reviewApi, args);
+        if (value && typeof value === 'object' && typeof (value as { ok?: unknown }).ok === 'boolean') {
+          const r = value as { ok: boolean; message?: string; data?: unknown };
+          return { ok: r.ok, ...(r.message ? { message: r.message } : {}), ...(r.data !== undefined ? { data: r.data } : {}) };
+        }
+        if (typeof value === 'boolean') return { ok: value, data: value };
+        return value === undefined ? { ok: true } : { ok: true, data: value };
+      } catch (e: unknown) {
+        return { ok: false, message: e instanceof Error && e.message ? e.message : '操作失败' };
+      }
+    },
+    /** 动作清单：给新工作台组件做能力发现 */
+    manifest: (): string[] => [
+      'commands', 'command', 'items', 'decks', 'summary', 'forecast', 'openOverdue', 'undoLastRating', 'ratePath',
+      'rateCard', 'startRound', 'focusCard', 'addCards', 'openCardFlow', 'openReaderFlow', 'openPanel',
+      'openQuizPractice', 'hasNote', 'statusOf', 'quota', 'setDefaultCardMethod', 'defaultCardMethod', 'getSettings', 'setSettings', 'call',
+    ],
   };
 
   async onload(): Promise<void> {
