@@ -272,7 +272,7 @@
     <a href="https://github.com/yeshimei/bz-home"><img src="https://img.shields.io/badge/BZ%20HOME-SUPER%20HOME%20PAGE-5f7f57?style=flat-square&labelColor=1f1f1e" alt="BZ Home: the super home page"></a>
   </p>
 
-  <p><sub><a href="https://www.bilibili.com/video/BV1p31ozwE2v">Video tutorial</a> · QQ group 1130883117 · <a href="#support">Support the author</a></sub></p>
+  <p><sub><a href="https://www.youtube.com/playlist?list=PLG_mmVlaaw2g">Video tutorial</a> · QQ group 1130883117 · <a href="#support">Support the author</a></sub></p>
 
   <p><sub><a href="README.md">简体中文</a> · <b>English</b></sub></p>
 </div>
@@ -345,7 +345,7 @@ If search doesn't find it, install with [BRAT](https://github.com/TfTHacker/obsi
 
 ### Video tutorial
 
-[Bilibili · bz Review walkthrough](https://www.bilibili.com/video/BV1p31ozwE2v) — about three minutes, Simplified Chinese. The plugin's "Video tutorial" button opens the same video.
+[YouTube · bz Review Tutorials](https://www.youtube.com/playlist?list=PLG_mmVlaaw2g) — video guides for bz Review.
 
 ### Features and pricing
 
