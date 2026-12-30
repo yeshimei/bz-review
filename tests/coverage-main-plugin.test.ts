@@ -20,6 +20,7 @@ const reviewMock = vi.hoisted(() => {
     clearEmbed: vi.fn(),
     releaseView: vi.fn(),
     goHome: vi.fn(),
+    refreshUpdateBar: vi.fn(),
   };
   return {
     ui,
@@ -101,7 +102,6 @@ vi.mock('../src/data/plugin-update', () => ({
   shouldNotify: vi.fn(() => true),
   writeUpdateState: vi.fn(),
 }));
-vi.mock('../src/core/update-note', () => ({ openUpdateNote: vi.fn() }));
 vi.mock('../src/data/license-api', () => ({
   activateOnline: vi.fn(async () => ({ ok: true, status: 'active' })),
   backfillOnline: vi.fn(async () => ({ ok: true, status: 'active' })),

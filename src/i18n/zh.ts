@@ -1242,13 +1242,13 @@ export const ZH = {
   'lic.needLatest': '这枚试用码需要联网确认最新版；网络没通，请连网后重试。',
   'lic.outdated': '这枚试用码要求最新版（v{latest}），当前是 v{now}。请先在 Obsidian 设置里更新插件。',
 
-  /* 更新提醒（2026-11-22，与 bz Reader 同款）：只提醒、不自更新，
-     告诉用户去 Obsidian 设置里检查更新。 */
-  'update.title': '发现新版本',
+  /* 更新提示条（2026-12-30，与 bz Reader / bz Bill 同一套口径）：
+     面板头栏下面一条细提示，三颗按钮 = 去市场下载 / 去 GitHub 下载 / 忽略这一版。 */
+  'update.banner': '有新版本 v{latest}',
   'update.current': '当前 v{now}',
-  'update.hint': '在 Obsidian 的「设置 → 第三方插件」里点「检查更新」即可升级。',
-  'update.keep': '书架、复习进度和卡片都会保留。',
-  'update.ignore': '忽略此版本',
+  'update.market': '去市场下载',
+  'update.github': '去 GitHub 下载',
+  'update.ignore': '忽略这一版',
   'lic.until': '有效期到 {date}',
   'lic.forever': '永久有效',
   'lic.activated': '已激活{who}，{until}。',

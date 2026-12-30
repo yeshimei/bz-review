@@ -42,6 +42,7 @@ import { isMobileEnv } from '../core/mobile';
 import { uiEmpty, mountIcons, uiResizable } from '../core/ui';
 import { AutoList } from '../core/ui/autolist';
 import { openVideoTutorial } from './ui/links-bridge';
+import { mountUpdateBar } from './update-banner';
 import { isWholeNoteCard } from './note-source';
 import { DEFAULT_W } from './fsrs';
 import type { ReviewItem } from './data';
@@ -778,6 +779,7 @@ export class UIManager {
        维度（ItemFilter.tag），不再混进「全部牌组」。render.ts 不在本组作用域，
        这里按同一套 [data-fld] 约定在 DOM 后补一个标签下拉。 */
     setMarkup(container, this.queueViewHtml(visible, facets.decks, now));
+    mountUpdateBar(container, this.app);
     if (this.filterOpen && !this.showArchived) this.appendTagFilter(container, facets.tags);
     /* 「开始本轮」节点复用：面板刚打开那一两秒里队列常被再刷一次（样式落盘 / 逾期检查 /
        外层动作回调）。如果这次重绘正好落在按下与松开之间，旧按钮已经被换成新节点，
@@ -972,6 +974,7 @@ export class UIManager {
       ${panelHeadHtml({ activePage: this.page ?? undefined })}
       <div class="bzrv-page-body" data-page-body></div>
     </div>`);
+    mountUpdateBar(container, this.app);
     /* 头行图标是 <i data-lucide> 占位：不 mount 就是空壳，真机上只剩高亮那枚
        有底色的方块看得见（主队列渲染有 mountIcons，内置页这条路径漏了）。 */
     mountIcons(container);
@@ -2303,6 +2306,18 @@ export class UIManager {
       notifySaveError(e, t('ui.clearTrash'));
     }
     await this.refreshPanel();
+  }
+
+  /**
+   * 补插更新提示条（后台版本检查晚于首屏返回时由 main.ts 调）。
+   *
+   * 光靠渲染时算一次的话，用户要等到下次重排列表才看得见「有新版本」。
+   * 这里只补一条提示，不重建页面；面板没开 / 已经有条 / 没有更新时什么都不做。
+   */
+  refreshUpdateBar(): void {
+    const container = this.entriesContainer;
+    if (!container || !this.isShown) return;
+    mountUpdateBar(container, this.app);
   }
 
   /** 切回队列视图（冲刺结束回调）；遇仍活动的会话先销毁再置空（防孤儿 ESC 层） */

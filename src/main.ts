@@ -89,7 +89,6 @@ import { probeSources } from './data/remote-source';
 import { refreshPatrons } from './review/ui/patrons';
 import { refreshBzrData } from './review/ui/bzr-data';
 import { ensureLatestVersion, hasUpdate, readUpdateState, shouldNotify, writeUpdateState } from './data/plugin-update';
-import { openUpdateNote } from './core/update-note';
 import { readLicenseMirror, writeLicenseMirror, type CodeStorage } from './data/license-mirror';
 import { clockSeenAt, noteSeen, seedClock } from './data/trusted-clock';
 import { getReviewPlanApi } from './review/reader-api';
@@ -1308,8 +1307,10 @@ export default class ReviewPlugin extends Plugin {
   }
 
   /**
-   * 检查线上有没有新版本（2026-11-22，与 bz Reader 同款）。
-   * 默认自动查、24 小时最多一次、每个新版本只弹一次；失败静默。
+   * 检查线上有没有新版本（2026-11-22；2026-12-30 改成提示条，不再弹遮罩窗）。
+   * 默认自动查、24 小时最多一次；失败静默。查到有新版只是补插一条提示条，
+   * 不写 notified——notified 只记用户点过「忽略这一版」的版本，所以这一版
+   * 在用户忽略或升级前，每次开面板都在。
    * 延迟 4 秒再查：不跟首帧、停用名单抢网络和注意力。
    */
   private async checkUpdateInBackground(): Promise<void> {
@@ -1325,9 +1326,8 @@ export default class ReviewPlugin extends Plugin {
         writeUpdateState({ checkedAt, notified: state.notified, latest });
         return;
       }
-      if (!shouldNotify(state, latest)) return;
-      writeUpdateState({ checkedAt, notified: latest, latest });
-      openUpdateNote(current, latest);
+      if (!shouldNotify(readUpdateState(), latest)) return;
+      uiManager?.refreshUpdateBar();
     } catch (e) {
       console.warn('[bz-review] update check failed:', e);
     }

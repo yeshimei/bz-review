@@ -189,6 +189,75 @@ body.is-mobile .workspace-leaf-content[data-bzrv] .view-content {
   filter: brightness(1.06);
 }
 
+/* ==================== 更新提示条 ====================
+   头行下面一条细提示：只在「线上比本机新、且这一版还没被忽略」时出现，
+   其余时候连元素都不建（不占高度）。底色用 accent-soft 而不是整块 accent：
+   它是提示，不是主按钮。与 bz Reader / bz Bill 同形制。 */
+.bzrv-updbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  flex-shrink: 0;
+  padding: 8px 20px;
+  background: var(--bzrv-accent-soft);
+  border-bottom: 1px solid var(--bzrv-border);
+  color: var(--bzrv-text-1);
+}
+.bzrv-updbar-txt {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+.bzrv-updbar-title { font-size: var(--bzrv-font-label); font-weight: 600; }
+.bzrv-updbar-now {
+  font-size: var(--bzrv-font-meta);
+  color: var(--bzrv-text-3);
+  font-variant-numeric: tabular-nums;
+}
+.bzrv-updbar-acts { display: flex; align-items: center; gap: 6px; flex: 0 0 auto; }
+/* 按钮都带 button. 前缀：core 的 [data-bzrv] button:not(.clickable-icon) 重置
+   比单个类选择器优先级高，不加前缀的话底色会被它抹成透明 */
+button.bzrv-updbar-btn {
+  height: 26px;
+  margin: 0;
+  padding: 0 10px;
+  border: 1px solid var(--bzrv-border-strong);
+  border-radius: 6px;
+  background: var(--bzrv-surface-2);
+  color: var(--bzrv-text-1);
+  font-size: var(--bzrv-font-meta);
+  line-height: 1;
+  cursor: pointer;
+  box-shadow: none;
+}
+button.bzrv-updbar-btn:hover { background: var(--bzrv-surface-hover); }
+button.bzrv-updbar-btn.bzrv-updbar-btn--pri {
+  border-color: transparent;
+  background: var(--bzrv-accent);
+  color: var(--bzrv-on-accent);
+}
+button.bzrv-updbar-btn.bzrv-updbar-btn--pri:hover {
+  background: var(--bzrv-accent);
+  filter: brightness(1.06);
+}
+/* 「忽略」是三级动作：不加背景，免得和「去下载」抢注意力 */
+button.bzrv-updbar-btn.bzrv-updbar-ignore {
+  background: transparent;
+  border-color: transparent;
+  color: var(--bzrv-text-3);
+}
+button.bzrv-updbar-btn.bzrv-updbar-ignore:hover {
+  background: var(--bzrv-surface-hover);
+  color: var(--bzrv-text-1);
+}
+@media (max-width: 640px) {
+  .bzrv-updbar { gap: 8px; padding: 8px 16px; }
+  .bzrv-updbar-acts { width: 100%; justify-content: flex-end; }
+}
+
 /* ==================== 三区列 ==================== */
 .bzrv-q-cols { display: flex; gap: var(--bzrv-space-md); padding: 0 20px var(--bzrv-space-md); flex: 1; min-height: 0; }
 .bzrv-q-col { flex: 1; min-width: 0; display: flex; flex-direction: column; border-radius: 10px; background: var(--bzrv-surface-1); padding: var(--bzrv-space-sm); overflow-y: auto; min-height: 120px; }

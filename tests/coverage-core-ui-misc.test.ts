@@ -33,7 +33,6 @@ import { boxLogicalPoint, boxLogicalRect, fitRotatedBox, hostLocalPx } from '../
 import { bindSwipeTurn } from '../src/core/gesture';
 import { formatHotkey, openHotkeySettings, readHotkeys } from '../src/core/hotkeys';
 import { afterHostSettingsClosed, closeHostSettings } from '../src/core/ui/host-settings';
-import { openUpdateNote, updateNoteHtml } from '../src/core/update-note';
 import { armRowBtnReset, setRowBtnState, shortFailReason, ROW_BTN_RESET_MS } from '../src/core/settings-btn-state';
 import { devAutoOpen } from '../src/core/dev-auto-open';
 
@@ -446,18 +445,6 @@ describe('宿主设置交接', () => {
   });
 });
 
-describe('更新提醒', () => {
-  it('正文转义与打开/关闭', () => {
-    expect(updateNoteHtml('1.0', '<b>')).toContain('&lt;b&gt;');
-    const h = openUpdateNote('1.0', '1.1');
-    const popup = modalMock.open.mock.calls[0][0] as HTMLElement;
-    popup.querySelector<HTMLElement>('[data-role="updignore"]')!.click();
-    expect(document.body.querySelector('.bzrv-upd')).toBeNull();
-    h.close();
-    const h2 = openUpdateNote('1.0', '1.2');
-    h2.close();
-  });
-});
 
 describe('行内按钮三态', () => {
   it('失败原因映射', () => {

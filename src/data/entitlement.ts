@@ -123,6 +123,11 @@ export function setPluginVersion(v: string): void {
   pluginVersion = String(v || '').trim();
 }
 
+/** 启动时注入的当前版本（空串 = 还没注入）；更新提示条靠它判断本机版本 */
+export function currentPluginVersion(): string {
+  return pluginVersion;
+}
+
 export function setLatestVersion(v: string): void {
   latestVersion = String(v || '').trim();
 }
