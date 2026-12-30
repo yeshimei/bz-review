@@ -250,7 +250,7 @@ button.bzrv-updbar-btn.bzrv-updbar-ignore {
   color: var(--bzrv-text-3);
 }
 button.bzrv-updbar-btn.bzrv-updbar-ignore:hover {
-  background: var(--bzrv-surface-hover);
+  background: transparent;
   color: var(--bzrv-text-1);
 }
 @media (max-width: 640px) {
