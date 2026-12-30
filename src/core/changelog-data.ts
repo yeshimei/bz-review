@@ -56,6 +56,18 @@ export function releaseEntryCount(release: ChangelogRelease): number {
  */
 export const CHANGELOG_RELEASES: readonly ChangelogRelease[] = [
   {
+    version: '1.4.1',
+    date: '2026-12-30',
+    added: [
+      { domain: '统一联动', text: '开放 reviewApi 复习接口，bz home 工作台可以直接查询题量与牌组并开始指定范围的复习。' },
+      { domain: '更新提示条', text: '有新版本时在主界面头行下方显示提示条，可以直接去市场下载、去 GitHub 下载或忽略这一版。' },
+    ],
+    improved: [
+      { domain: '按范围开始', text: '开始本轮复习时可以指定牌组与范围，工作台卡片点开就能进入对应题目。' },
+      { domain: '接口返回', text: '统一接口的布尔查询返回结果语义统一，工作台读取插件状态更稳定。' },
+    ],
+  },
+  {
     version: '1.4.0',
     date: '2026-12-29',
     added: [
