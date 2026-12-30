@@ -34,7 +34,7 @@ describe('从阅读器加入复习 · 接线', () => {
   it('命令与门面版本都挂上', () => {
     expect(main).toContain("id: 'review-add-reader'");
     expect(main).toContain('openReaderFlow');
-    expect(main).toContain('version: 7');
+    expect(main).toContain('version: 8');
   });
 
   it('Reader 缺席时送到设置插件组，不只是甩一句提示', () => {

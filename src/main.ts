@@ -141,8 +141,18 @@ export default class ReviewPlugin extends Plugin {
      *  v5 openCardFlow()——统一制卡流程搬进 Review，Reader 只交来源；
      *  v6 openReaderFlow()——从阅读器整条流程（选书 / 挑范围 / AI 挑）也归 Review，
      *  Reader 只留内容接口；
-     *  v7 rateCard() / openPanel() / openQuizPractice()——工作台联动：评级、开面板、开做题练习。 */
-    version: 7,
+     *  v7 rateCard() / openPanel() / openQuizPractice()——工作台联动：评级、开面板、开做题练习；
+     *  v8 startRound()——工作台按逾期 / 今天 / 牌组直接开始本轮。 */
+    version: 8,
+    /** 工作台联动（契约 v8）：按范围 / 牌组直接开始本轮；未来列只打开面板不提前复习 */
+    startRound: async (opts: { scope?: string; deck?: string } = {}): Promise<{ started: boolean; message?: string }> => {
+      ensureReview(this.app);
+      await openReviewPanel(this.app);
+      if (!opts.deck && opts.scope === 'future') {
+        return { started: false, message: '已打开复习面板 · 未来到期在「未来」列' };
+      }
+      return reviewApp.startRoundFor(opts);
+    },
     /** 工作台联动（契约 v7）：按卡片 id 评级（排期与面板内同一套） */
     rateCard: async (cardId: string, rating: 'again' | 'hard' | 'good' | 'easy'): Promise<{ ok: boolean; message?: string }> => {
       ensureReview(this.app);

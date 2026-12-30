@@ -8,7 +8,7 @@ vi.mock('obsidian', async () => await import('./helpers/obsidian-ui-mock'));
 import { setApp } from '../src/core/app';
 import { DEFAULT_SETTINGS } from '../src/settings';
 import { setSettingsProvider, setSettingsSaver } from '../src/core/settings-provider';
-import { reviewApp } from '../src/review/app';
+import { filterRoundFor, reviewApp } from '../src/review/app';
 import type { ReviewItem } from '../src/review/data';
 
 const now = Date.now();
@@ -118,6 +118,28 @@ describe('复习核心应用 · 调度与撤销', () => {
     const gated = await reviewApp.rateCardById('r2', 'good');
     expect(gated.ok).toBe(false);
     expect(gated.message).toBeTruthy();
+  });
+
+  it('filterRoundFor（工作台联动）：按逾期 / 今天 / 牌组筛选，未来不提前复习', () => {
+    const overdue = item({ id: 'o1', filePath: 'deckA/1.md', name: '逾期', isOverdue: true });
+    const noon = new Date(now);
+    noon.setHours(12, 0, 0, 0);
+    const today = item({
+      id: 't1', filePath: 'deckA/2.md', name: '今天',
+      isOverdue: false,
+      nextReviewDate: noon.toISOString(),
+    });
+    const future = item({
+      id: 'f1', filePath: 'deckB/1.md', name: '未来',
+      isOverdue: false,
+      nextReviewDate: new Date(now + 10 * 86400000).toISOString(),
+    });
+    const all = [overdue, today, future];
+    expect(filterRoundFor(all, { scope: 'overdue' }, 0.9, [1], true).map((i) => i.id)).toEqual(['o1']);
+    expect(filterRoundFor(all, { scope: 'today' }, 0.9, [1], true).map((i) => i.id)).toEqual(['t1']);
+    expect(filterRoundFor(all, { deck: 'deckA' }, 0.9, [1], true).map((i) => i.id)).toEqual(['o1', 't1']);
+    expect(filterRoundFor(all, { deck: 'deckB' }, 0.9, [1], true)).toEqual([]);
+    expect(filterRoundFor(all, { scope: 'future' }, 0.9, [1], true)).toEqual([]);
   });
 
   it('markReview 对缺失/已完成条目不写盘', async () => {

@@ -31,10 +31,12 @@ import {
   isDueToday,
   isEarlyDue,
   isOnVacation,
+  partitionQueue,
   roundQueue,
   shouldRemindNow,
 } from './queue';
 import { resolveWeights } from './weights';
+import { deckOf } from './deck';
 import { computeStats, dateKey } from './stats';
 import { emitDomainEvent } from '../core/domain-bus';
 import { markOwned } from '../core/scope';
@@ -141,6 +143,23 @@ function batchFailReasonOf(e: unknown): string {
   }
   if (/JSON|noJson|parse|解析/i.test(msg)) return t('quiz.fail.json');
   return msg || t('ai.error.unknown');
+}
+
+export function filterRoundFor(
+  items: ReviewItem[],
+  opts: { scope?: string; deck?: string },
+  rThreshold: number,
+  w: number[],
+  bury: boolean,
+): ReviewItem[] {
+  const deck = String(opts.deck ?? '').trim();
+  const scope = String(opts.scope ?? '').trim();
+  if (!deck && scope === 'future') return [];
+  const cols = partitionQueue(items, rThreshold, w);
+  if (deck) return [...cols.overdue, ...cols.today].filter((i) => deckOf(i) === deck);
+  if (scope === 'overdue') return cols.overdue;
+  if (scope === 'today') return cols.today;
+  return roundQueue(items, rThreshold, w, bury);
 }
 
 export const reviewApp = {
@@ -781,6 +800,95 @@ export const reviewApp = {
     // 直接进做题界面（题在 session 内懒批量生成：首篇 fetch 时触发整轮后台生成，
     // 界面立即出现 + 中心 loading「正在准备题目」——不在进 session 前同步干等 AI）
     await this.runSprintSession(limited, 'round');
+  },
+
+  /**
+   * 工作台按范围 / 牌组直接开始本轮（bz home 联动，契约 v8）。
+   * 逾期 / 今天 / 牌组三列各自只复习该列到期条目；未来列不提前复习（评级门禁不变）。
+   */
+  async startRoundFor(opts: { scope?: string; deck?: string } = {}): Promise<{ started: boolean; message?: string }> {
+    const { uiManager } = await import('./index');
+    if (uiManager?.inSprint || uiManager?.inCardSession) {
+      return {
+        started: false,
+        message: uiManager.inCardSession ? t('app.cardRoundInProgress') : t('app.sprintInProgress'),
+      };
+    }
+    const app = getApp();
+    this.ensure(app);
+    await this.syncVacation();
+    if (isOnVacation((getSettings()).reviewVacationUntil)) {
+      return { started: false, message: t('app.vacation') };
+    }
+    const deck = String(opts.deck ?? '').trim();
+    const scope = String(opts.scope ?? '').trim();
+    if (!deck && scope === 'future') {
+      return { started: false, message: '未来到期条目请在复习面板「未来」列查看' };
+    }
+    const items = await this.dataManager!.loadItems();
+    const rThreshold = Number((getSettings()).reviewRThreshold) || DEFAULT_R_THRESHOLD;
+    const bury = (getSettings() as { reviewBurySiblings?: boolean }).reviewBurySiblings !== false;
+    const w = this.currentW();
+    const picked = filterRoundFor(items, { scope, deck }, rThreshold, w, bury);
+    if (!picked.length) {
+      return {
+        started: false,
+        message: deck
+          ? `牌组「${deck}」当前没有要复习的条目`
+          : scope === 'overdue' ? '没有逾期的条目' : '今天没有要复习的条目',
+      };
+    }
+    emitDomainEvent('review', { kind: 'started' });
+    let limited = this.sortOverdue(picked, 0);
+    if (!deck && !scope) {
+      const s = getSettings();
+      const dailyLimit = Number(s.reviewDailyLimit) || 0;
+      limited = applyRoundLimits(limited, {
+        newLimit: Number(s.reviewNewLimit) || 0,
+        reviewLimit: Number(s.reviewReviewLimit) || 0,
+        order: s.reviewOrder === 'new-first' ? 'new-first' : 'due-first',
+      });
+      if (dailyLimit > 0) limited = limited.slice(0, dailyLimit);
+    }
+    if (!limited.length) return { started: false, message: '今天没有要复习的条目' };
+    const cardItems = limited.filter((i) => isCardItem(i));
+    const noteItems = limited.filter((i) => !isCardItem(i));
+    if (cardItems.length) {
+      if (!uiManager) return { started: false, message: '复习面板尚未就绪' };
+      await uiManager.startCardRound(
+        cardItems,
+        noteItems.length
+          ? () => {
+              void (async () => {
+                if (getSettings().forceQuizForReview && (await aiReady())) {
+                  await this.runSprintSession(noteItems, 'round');
+                } else {
+                  await this.reviewLoop(noteItems, 0);
+                }
+              })();
+            }
+          : undefined,
+      );
+      return { started: true };
+    }
+    uiManager?.hideMain();
+    if (!getSettings().forceQuizForReview) {
+      await this.reviewLoop(limited, 0);
+      return { started: true };
+    }
+    let quiz: QuizMasterUI | null = null;
+    try {
+      quiz = await this.quizWithAI();
+    } catch {
+      /* ignore */
+    }
+    if (!quiz || !quiz.ai || !(await aiReady())) {
+      warnQuizAiOnce();
+      await this.reviewLoop(limited, 0);
+      return { started: true };
+    }
+    await this.runSprintSession(limited, 'round');
+    return { started: true };
   },
 
   /**
