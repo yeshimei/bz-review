@@ -98,6 +98,7 @@ import { reviewApp } from './review/app';
 import { deckOf } from './review/deck';
 import { computeStats } from './review/stats';
 import { forecastLoad, partitionQueue, DEFAULT_R_THRESHOLD } from './review/queue';
+import { DEFAULT_W } from './review/fsrs';
 import type { CardMode } from './review/card-ai';
 import { defaultCardMethod } from './review/card-mode';
 import { REVIEW_VIEW_TYPE } from './review/panel-mode';
@@ -150,8 +151,16 @@ export default class ReviewPlugin extends Plugin {
     version: 9,
     /** 列出本插件注册的全部命令（完整 id + 名称），新工作台组件可直接 command 调用 */
     commands: (): Array<{ id: string; name: string }> => {
-      const reg = (this.app as unknown as { commands?: { listCommands?: () => Array<{ id: string; name: string }> } }).commands;
-      return (reg?.listCommands?.() ?? [])
+      const reg = (this.app as unknown as {
+        commands?: {
+          commands?: Record<string, { id?: string; name?: string }>;
+          listCommands?: () => Array<{ id: string; name: string }>;
+        };
+      }).commands;
+      const list = reg?.commands && typeof reg.commands === 'object'
+        ? Object.values(reg.commands).map((c) => ({ id: String(c?.id ?? ''), name: String(c?.name ?? '') }))
+        : (reg?.listCommands?.() ?? []);
+      return list
         .filter((c) => c.id.startsWith('bz-review:'))
         .map((c) => ({ id: c.id, name: c.name }));
     },
@@ -160,8 +169,17 @@ export default class ReviewPlugin extends Plugin {
       const raw = String(id ?? '').trim();
       if (!raw) return false;
       const full = raw.startsWith('bz-review:') ? raw : `bz-review:${raw}`;
-      const reg = (this.app as unknown as { commands?: { listCommands?: () => Array<{ id: string; name: string }>; executeCommandById?: (id: string) => unknown } }).commands;
-      if (!(reg?.listCommands?.() ?? []).some((c) => c.id === full)) return false;
+      const reg = (this.app as unknown as {
+        commands?: {
+          commands?: Record<string, { id?: string }>;
+          listCommands?: () => Array<{ id: string; name: string }>;
+          executeCommandById?: (id: string) => unknown;
+        };
+      }).commands;
+      const exists = reg?.commands && typeof reg.commands === 'object'
+        ? Object.values(reg.commands).some((c) => String(c?.id ?? '') === full)
+        : (reg?.listCommands?.() ?? []).some((c) => c.id === full);
+      if (!exists) return false;
       reg?.executeCommandById?.(full);
       return true;
     },
@@ -196,7 +214,10 @@ export default class ReviewPlugin extends Plugin {
       ensureReview(this.app);
       reviewApp.ensure(this.app);
       const items = (await reviewApp.dataManager?.loadItems()) ?? [];
-      const cols = partitionQueue(items, DEFAULT_R_THRESHOLD, []);
+      const s = getSettings();
+      const threshold = Number(s.reviewRThreshold) || DEFAULT_R_THRESHOLD;
+      const w = typeof reviewApp.currentW === 'function' ? reviewApp.currentW() : DEFAULT_W;
+      const cols = partitionQueue(items, threshold, w);
       return {
         ...computeStats(items),
         total: items.length,
@@ -433,7 +454,10 @@ export default class ReviewPlugin extends Plugin {
           const r = value as { ok: boolean; message?: string; data?: unknown };
           return { ok: r.ok, ...(r.message ? { message: r.message } : {}), ...(r.data !== undefined ? { data: r.data } : {}) };
         }
-        if (typeof value === 'boolean') return { ok: value, data: value };
+        if (typeof value === 'boolean') {
+          // hasNote 的 false 是查询结果（笔记未入复习），不是动作失败
+          return method === 'hasNote' ? { ok: true, data: value } : { ok: value, data: value };
+        }
         return value === undefined ? { ok: true } : { ok: true, data: value };
       } catch (e: unknown) {
         return { ok: false, message: e instanceof Error && e.message ? e.message : '操作失败' };

@@ -298,6 +298,9 @@ describe('插件入口 · onload 注册与设置', () => {
     expect((await api.invoke('no-such-action')).ok).toBe(false);
     const viaCall = await api.invoke('call', { method: 'quota' });
     expect(viaCall).toMatchObject({ ok: true, data: { used: 0, limit: 0, remaining: 0, full: false } });
+    // 布尔查询结果为 false 是「没有」而不是动作失败
+    expect(await api.invoke('hasNote', { path: 'x' })).toEqual({ ok: true, data: false });
+    expect(await api.invoke('call', { method: 'hasNote', args: ['x'] })).toEqual({ ok: true, data: false });
   });
 
   it('embedInto 挂载、清理幂等；无 ui 时返回空函数', () => {
