@@ -286,8 +286,8 @@ body.is-mobile .bzrv-ann-body {
 }
 
 body.is-mobile .bzrv-ann-foot {
-  /* S7：安全区变量优先 + env 兜底双写 */
-  padding: 10px 20px calc(10px + max(var(--safe-area-inset-bottom, 0px), env(safe-area-inset-bottom, 0px)));
+  /* 底部抽屉按钮行：只补系统手势安全区（变量优先 + env 兜底双写），与其余五插件同口径 */
+  padding: 12px 20px calc(16px + max(var(--safe-area-inset-bottom, 0px), env(safe-area-inset-bottom, 0px)));
 }
 
 /* 授权服务定向公告：级别强调色（warning 橙 / error 红），与 reader 同口径 */
