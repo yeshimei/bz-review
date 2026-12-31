@@ -36,7 +36,13 @@ import { notice, notifyUndo, notifySaveError } from '../core/notice';
 import { openFlowDialog } from '../core/flow-dialog';
 import { escManager } from '../core/esc-manager';
 import { getSettings, tryGetSettings, panelSizePersist, saveSettings } from '../core/settings-provider';
-import { currentAnnouncement, refreshBzrData } from './ui/bzr-data';
+import {
+  currentBzrData,
+  refreshBzrData,
+  resolveAnnouncement,
+  type BzrAnnouncementTier,
+} from './ui/bzr-data';
+import { readAnnouncementSeenApp, markAnnouncementSeenApp } from './ui/announcement-seen';
 import { openAnnouncementDialog } from './ui/announcement-dialog';import { createAI } from '../core/ai';
 import { isMobileEnv } from '../core/mobile';
 import { uiEmpty, mountIcons, uiResizable } from '../core/ui';
@@ -73,7 +79,8 @@ import { STATS_TAB_STORAGE_KEY, statsTabOf, type StatsTab } from './stats-tabs';
 
 /** 管理页布局偏好（按库隔离）；只影响排列，不影响筛选与数据。 */
 const MGR_LAYOUT_STORAGE_KEY = 'bzrv.manager.layout';
-import { t } from '../i18n';
+import { t, hostLanguageCode } from '../i18n';
+import { isPaid, getLicenseState } from '../data/entitlement';
 import { formatLocalDayOf } from './format-date';
 import { applyFilter, collectFacets, describeFilter, isEmptyFilter, type ItemFilter } from './deck';
 import { removeNote as planRemoveNote, removeCard as planRemoveCard } from './plan-ops';
@@ -112,6 +119,15 @@ export { isPlayableRender as isPlayable };
 
 /** 到期可做题判定（render 实现；本文件内部沿用旧名） */
 const isPlayable = isPlayableRender;
+
+/**
+ * 公告档位（spec 第 3 节 bz-review 口径）：
+ * 未解锁 = basic；付费且 patron === true = sponsor；付费非赞助人 = pro；拿不到授权算 basic。
+ */
+function currentAnnouncementTier(): BzrAnnouncementTier {
+  if (!isPaid()) return 'basic';
+  return getLicenseState().patron === true ? 'sponsor' : 'pro';
+}
 
 /** 桌面面板拖拽缩放限界（ADR-0084；只挂 #bzrv-popup，移动端真全屏不挂） */
 const PANEL = { MIN_W: 640, MIN_H: 440, MAX_W: 1280, MAX_H: 880 };
@@ -348,6 +364,8 @@ export class UIManager {
   embeddedOnClose: (() => void) | null = null;
   /** 关标签页途中：挡 hideMain → detach → onClose → hideMain 的递归 */
   private closingView = false;
+  /** 公告只在打开 Review 界面时查一次（同一会话不重复查，不在 onload / 定时器弹） */
+  private announcementCheckedThisSession = false;
 
   constructor(app: App, dataManager: ReviewDataManager) {
     this.app = app;
@@ -617,26 +635,54 @@ export class UIManager {
     void this.maybeShowAnnouncement();
   }
 
-  /** 公告：与更新日志同一份在线数据，按 id 只弹一次；过截止日不弹 */
+  /**
+   * 公告：与更新日志同一份在线数据，按 id 只弹一次；过截止日不弹。
+   * 打开 Review 界面时查一次（同一会话只查一次）；档位按本插件授权口径判。
+   */
   private async maybeShowAnnouncement(): Promise<void> {
-    let announcement = currentAnnouncement();
-    if (!announcement) {
+    if (this.announcementCheckedThisSession) return;
+    this.announcementCheckedThisSession = true;
+    let parsed = currentBzrData().announcement;
+    if (!parsed) {
       await refreshBzrData();
-      announcement = currentAnnouncement();
+      parsed = currentBzrData().announcement;
     }
-    if (!announcement) return;
+    if (!parsed) return;
+    const resolved = resolveAnnouncement(parsed, {
+      now: new Date(),
+      plugin: 'bz-review',
+      tier: currentAnnouncementTier(),
+      locale: hostLanguageCode(),
+    });
+    if (!resolved) return;
     const s = tryGetSettings();
     if (!s) return;
-    if (announcement.id === String(s.announcementSeenId || '')) return;
+    /* 共用已读（六插件一份）+ 本插件自己的 announcementSeenId 兜底；任一命中都不弹 */
+    const shared = await readAnnouncementSeenApp(this.app);
+    if (shared.includes(resolved.id)) return;
+    if (resolved.id === String(s.announcementSeenId || '')) return;
+    /* 弹之前记账：共享列表写失败不拦弹窗，本插件兜底照旧写一份 */
+    await markAnnouncementSeenApp(this.app, resolved.id);
     const prevSeen = s.announcementSeenId;
-    s.announcementSeenId = announcement.id;
+    s.announcementSeenId = resolved.id;
     try {
       await saveSettings();
     } catch {
       s.announcementSeenId = prevSeen;
       return;
     }
-    openAnnouncementDialog(announcement);
+    openAnnouncementDialog(parsed, {
+      resolved,
+      onAction: (action) => {
+        if (action === 'settings') {
+          void this.openSettings();
+        } else if (action === 'changelog') {
+          void import('./ui/settings-page')
+            .then((m) => m.openReviewChangelog())
+            .catch(() => undefined);
+        }
+      },
+    });
   }
 
   hideMain(): void {

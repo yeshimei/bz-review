@@ -2,8 +2,12 @@
 import { notice } from '../../core/notice';
 import { currentQqGroupNumber } from './bzr-data';
 
-export async function copyReviewGroupId(): Promise<void> {
-  const id = currentQqGroupNumber();
+/**
+ * 复制群号。公告 `qq-group:<群号>` 链接带的是具体群号，传 number 优先用它；
+ * 没传则沿用线上当前群号。复制成功 / 失败提示路径不变。
+ */
+export async function copyReviewGroupId(number?: string): Promise<void> {
+  const id = number && /^\d{5,12}$/.test(number.trim()) ? number.trim() : currentQqGroupNumber();
   try {
     await navigator.clipboard.writeText(id);
     notice(`已复制群号 ${id}，去 QQ 搜索就能找到`, 'success');

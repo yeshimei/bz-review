@@ -1,11 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { announcementExpired, parseBzrAnnouncement, parseQqGroup } from '../src/review/ui/bzr-data';
+import { parseBzrAnnouncement, parseQqGroup, resolveAnnouncement } from '../src/review/ui/bzr-data';
 
-describe('公告与群号（2026-12-02）', () => {
-  it('公告四类块都保留；http 图片与非 https 链接丢掉', () => {
+describe('公告解析（规格见 announcement-spec.md 第 1/8 节）', () => {
+  it('文字 / 图片 / 链接 / 视频块保留；http 图片、非 https 链接丢掉', () => {
     const a = parseBzrAnnouncement({
       id: 'ann-1',
-      until: '2026-12-02',
       blocks: [
         { type: 'text', text: { zh: '你好', en: 'Hi' } },
         { type: 'image', src: 'https://cdn.example.com/a.png' },
@@ -19,7 +18,7 @@ describe('公告与群号（2026-12-02）', () => {
     expect(a!.blocks.map((b) => b.type)).toEqual(['text', 'image', 'link', 'video']);
   });
 
-  it('公告标题和摘要可选；中英缺一边就丢掉，老公告不受影响', () => {
+  it('标题 / 摘要至少写一种语言；只写中文时 en 归一为空串', () => {
     const a = parseBzrAnnouncement({
       id: 'ann-title',
       title: { zh: '标题', en: 'Title' },
@@ -27,25 +26,46 @@ describe('公告与群号（2026-12-02）', () => {
       blocks: [{ type: 'text', text: { zh: '你好', en: 'Hi' } }],
     });
     expect(a?.title).toEqual({ zh: '标题', en: 'Title' });
-    expect(a?.summary).toBeUndefined();
+    expect(a?.summary).toEqual({ zh: '只有中文', en: '' });
 
-    const old = parseBzrAnnouncement({
+    const noTitle = parseBzrAnnouncement({
       id: 'ann-old',
       blocks: [{ type: 'text', text: { zh: '老公告', en: 'Old' } }],
     });
-    expect(old?.title).toBeUndefined();
-    expect(old?.summary).toBeUndefined();
-    expect(old?.blocks).toHaveLength(1);
+    expect(noTitle?.title).toBeUndefined();
+    expect(noTitle?.summary).toBeUndefined();
+    expect(noTitle?.blocks).toHaveLength(1);
   });
 
-  it('截止日当天仍显示，第二天过期', () => {
+  it('id 缺 / 大写 / 空格 / 超长都作废；trim 后合规', () => {
+    expect(parseBzrAnnouncement({ blocks: [{ type: 'text', text: { zh: 'x' } }] })).toBeNull();
+    expect(parseBzrAnnouncement({ id: 'Ann-X', blocks: [{ type: 'text', text: { zh: 'x' } }] })).toBeNull();
+    expect(parseBzrAnnouncement({ id: 'ann x', blocks: [{ type: 'text', text: { zh: 'x' } }] })).toBeNull();
+    const ok = parseBzrAnnouncement({
+      id: '  ok-id_1.0  ',
+      blocks: [{ type: 'text', text: { zh: 'x' } }],
+    });
+    expect(ok?.id).toBe('ok-id_1.0');
+  });
+
+  it('resolve：档位 / 语言 / 时间窗过滤；选文缺英文回退中文', () => {
     const a = parseBzrAnnouncement({
-      id: 'ann-2',
-      until: '2026-12-02',
-      blocks: [{ type: 'text', text: { zh: 'x', en: 'x' } }],
+      id: 'ann-resolve',
+      tiers: ['pro', 'sponsor'],
+      langs: ['zh'],
+      blocks: [{ type: 'text', text: { zh: '中文正文' } }],
     })!;
-    expect(announcementExpired(a, new Date(2026, 11, 2, 23, 59))).toBe(false);
-    expect(announcementExpired(a, new Date(2026, 11, 3, 0, 0))).toBe(true);
+    const base = { now: new Date('2027-01-01T12:00:00+08:00'), plugin: 'bz-review' };
+    expect(resolveAnnouncement(a, { ...base, tier: 'basic', locale: 'zh-CN' })).toBeNull();
+    expect(resolveAnnouncement(a, { ...base, tier: 'pro', locale: 'en-US' })).toBeNull();
+    const res = resolveAnnouncement(a, { ...base, tier: 'sponsor', locale: 'zh-CN' });
+    expect(res).toEqual({
+      id: 'ann-resolve',
+      lang: 'zh',
+      title: null,
+      summary: null,
+      blocks: [{ type: 'text', text: '中文正文' }],
+    });
   });
 
   it('群号只收 5–12 位数字', () => {
