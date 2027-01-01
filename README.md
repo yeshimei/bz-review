@@ -1,7 +1,7 @@
 <div align="center">
   <p><img src="logo.png" width="120" alt="bz Review 图标"></p>
   <h1>bz Review（复习）</h1>
-  <p><b>bz Review 把制卡、整卡交给 AI，让你专注学习与复习。</b><br>
+  <p><b>bz review 把制卡、整卡交给 AI，让你专注阅读与复习。</b><br>
   <sub>内置 FSRS 间隔重复算法，依据记忆稳定性动态排期，并按你的复习记录自适应拟合参数。用更少的复习次数，记得更牢。</sub></p>
 
   <p>
@@ -17,6 +17,7 @@
     <a href="https://github.com/yeshimei/bz-reader"><img src="https://img.shields.io/badge/BZ%20READER-%E9%AB%98%E9%A2%9C%E5%80%BC%E9%98%85%E8%AF%BB%E5%99%A8-8a6a3a?style=flat-square&labelColor=1f1f1e" alt="BZ Reader：高颜值阅读器"></a>
     <a href="https://github.com/yeshimei/bz-bill"><img src="https://img.shields.io/badge/BZ%20BILL-AI%E8%AE%B0%E8%B4%A6-5f7f57?style=flat-square&labelColor=1f1f1e" alt="BZ Bill：AI记账"></a>
     <a href="https://github.com/yeshimei/bz-home"><img src="https://img.shields.io/badge/BZ%20HOME-%E8%B6%85%E7%BA%A7%E9%A6%96%E9%A1%B5-5f7f57?style=flat-square&labelColor=1f1f1e" alt="BZ Home：超级首页"></a>
+    <a href="https://github.com/yeshimei/bz-sync"><img src="https://img.shields.io/badge/BZ%20SYNC-%E6%97%A0%E6%84%9F%E5%90%8C%E6%AD%A5-5f7f57?style=flat-square&labelColor=1f1f1e" alt="BZ Sync：无感同步"></a>
   </p>
 
   <p><sub><a href="https://www.bilibili.com/video/BV1p31ozwE2v">视频教程</a> · QQ 群 1130883117 · <a href="#support">支持作者</a></sub></p>
@@ -254,7 +255,7 @@
 <div align="center">
   <p><img src="logo.png" width="120" alt="bz Review icon"></p>
   <h1>bz Review</h1>
-  <p><b>bz Review hands card-making and card-organising to AI so you can focus on learning and reviewing.</b><br>
+  <p><b>bz Review hands card-making and card-organising to AI so you can focus on reading and reviewing.</b><br>
   <sub>Built on FSRS spaced repetition, it schedules reviews from memory stability and fits its parameters to your own history — so you remember more with fewer reviews.</sub></p>
 
   <p>
@@ -270,6 +271,7 @@
     <a href="https://github.com/yeshimei/bz-reader"><img src="https://img.shields.io/badge/BZ%20READER-BEAUTIFUL%20READER-8a6a3a?style=flat-square&labelColor=1f1f1e" alt="BZ Reader: a beautiful reader"></a>
     <a href="https://github.com/yeshimei/bz-bill"><img src="https://img.shields.io/badge/BZ%20BILL-AI%20LEDGER-5f7f57?style=flat-square&labelColor=1f1f1e" alt="BZ Bill: AI ledger"></a>
     <a href="https://github.com/yeshimei/bz-home"><img src="https://img.shields.io/badge/BZ%20HOME-SUPER%20HOME%20PAGE-5f7f57?style=flat-square&labelColor=1f1f1e" alt="BZ Home: the super home page"></a>
+    <a href="https://github.com/yeshimei/bz-sync"><img src="https://img.shields.io/badge/BZ%20SYNC-SEAMLESS%20SYNC-5f7f57?style=flat-square&labelColor=1f1f1e" alt="BZ Sync: seamless sync"></a>
   </p>
 
   <p><sub><a href="https://www.youtube.com/playlist?list=PLG_mmVlaaw2g">Video tutorial</a> · QQ group 1130883117 · <a href="#support">Support the author</a></sub></p>
