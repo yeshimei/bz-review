@@ -513,7 +513,7 @@ export class SprintSession {
       });
     } catch (e) {
       // C9：动作失败提示单源（core/notice notifyActionError），不再手拼同款文案
-      notifyActionError(e, '删除题目');
+      notifyActionError(e, t('qs.deleteQuestion'));
     }
   }
 
@@ -654,7 +654,7 @@ export class SprintSession {
     /* 体检 P21：一篇题都没出成（total=0）时 failed 也是 0，原来会盖上大红「优」，
        像在表扬一段根本没发生的复习。没有题就不走「朱批大章 + 结算动效」这一套——
        结算屏本身照常显示。 */
-    if (total > 0) motionSummary(this.opts.host, failed === 0 ? '优' : '完成'); // 朱批大章：全对=优
+    if (total > 0) motionSummary(this.opts.host, failed === 0 ? t('qp.quality') : t('qp.done')); // 朱批大章：全对=优
   }
 
   /** 顶部/队列共同动作（跳过此篇 / 退出按钮） */

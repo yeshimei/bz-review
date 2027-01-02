@@ -19,6 +19,7 @@ import type { ReviewCard, ReviewDataManager, ReviewItem } from './data';
 import type { ReviewAddOutcome, ReviewAddSummary, ReviewCardInput, ReviewNoteStatus } from './reader-api';
 import { normalizeCardInput, normalizeQuestions, keysWithQa } from './card-input';
 import { stripMdExt } from '../core/utils';
+import { t } from '../i18n/strings';
 import { removeCardQuiz, saveCardQuiz } from './card-quiz-store';
 import { stampCardModes } from './card-mode';
 
@@ -53,7 +54,7 @@ export async function addNote(dm: ReviewDataManager, app: App, path: string): Pr
     await dm.addItem(p, nameOf(p));
   } catch (e) {
     /* 查重判定到落盘之间被另一条路径抢先插入：同样按「已在计划里」处理 */
-    if (e instanceof Error && e.message.includes('已在复习中')) return { added: false, reason: 'exists' };
+    if (e instanceof Error && e.message === t('data.alreadyInReview')) return { added: false, reason: 'exists' };
     throw e;
   }
   return { added: true };

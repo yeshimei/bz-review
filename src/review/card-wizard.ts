@@ -167,10 +167,10 @@ interface ClozeEditState {
 }
 
 const STATE_LABEL: Record<WizardState, string> = {
-  new: t('wiz.new'),
-  exists: t('wiz.inPlan'),
-  over: t('wiz.overLimit'),
-  update: t('wiz.update'),
+  get new() { return t('wiz.new'); },
+  get exists() { return t('wiz.inPlan'); },
+  get over() { return t('wiz.overLimit'); },
+  get update() { return t('wiz.update'); },
 };
 
 function srOnly(text: string): HTMLElement {

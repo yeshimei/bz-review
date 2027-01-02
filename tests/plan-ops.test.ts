@@ -9,6 +9,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { App } from 'obsidian';
 import { addCards, addNote, addNotes, hasNote, removeNote, statusOf } from '../src/review/plan-ops';
 import type { ReviewCard, ReviewDataManager, ReviewItem } from '../src/review/data';
+import { t } from '../src/i18n/strings';
 
 function item(filePath: string, extra: Partial<ReviewItem> = {}): ReviewItem {
   return { filePath, fileName: filePath.replace(/\.md$/, ''), ...extra } as ReviewItem;
@@ -70,7 +71,7 @@ describe('hasNote / addNote', () => {
 
   it('查重与落盘之间被抢先插入时，按「已在复习中」而不是异常处理', async () => {
     const { dm, addItem } = makeDm();
-    addItem.mockRejectedValueOnce(new Error('已在复习中'));
+    addItem.mockRejectedValueOnce(new Error(t('data.alreadyInReview')));
     expect(await addNote(dm, makeApp(['a.md']), 'a.md')).toEqual({ added: false, reason: 'exists' });
   });
 

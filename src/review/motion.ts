@@ -26,6 +26,7 @@
  *  - 抽卡 draw：点到期卡=从列位抽走一张；开始本轮=状态条蓄力涟漪
  *  - 失利红晕 failflash：未通过会话中断前一记红晕（不阻断写盘流程）
  */
+import { t } from '../i18n/strings';
 
 /* ================= 台账与口径 ================= */
 
@@ -213,7 +214,7 @@ export function motionQueueBoot(container: HTMLElement): void {
 
   // 发牌：卡序=列序（danger→warn→future，或归档单列），逐卡 52ms 接力，列间歇 120ms
   const cols = [...container.querySelectorAll<HTMLElement>('.bzrv-q-col')];
-  let t = 160;
+  let delay = 160;
   const total = container.querySelectorAll('.bzrv-q-card').length;
   const step = total > 26 ? 24 : 52;
   let seals = 0;
@@ -223,24 +224,24 @@ export function motionQueueBoot(container: HTMLElement): void {
     cards.forEach((card, cj) => {
       const rot = ((ci * 7 + cj * 13) % 5) - 2; // -2..2deg 确定性散布（发牌手感）
       const fromX = ci === 0 ? 16 : ci === 1 ? 0 : -16;
-      const at = t;
+      const at = delay;
       after(at, () => waapi(card,
         [{ opacity: 0, transform: `translate(${fromX}px,22px) rotate(${rot * 2}deg) scale(.9)` },
          { opacity: 1, transform: 'none' }],
         { duration: 340, easing: E.out, fill: 'backwards' }));
       if (danger && seals < 4) {
         seals++;
-        after(at + 300, () => seal(card, '急'));
+        after(at + 300, () => seal(card, t('seal.urgent')));
       }
-      t += step;
+      delay += step;
     });
     const cnt = col.querySelector<HTMLElement>('.bzrv-q-col-head .cnt');
-    if (cnt) after(Math.max(120, t - 30), () => popCnt(cnt));
-    t += 120;
+    if (cnt) after(Math.max(120, delay - 30), () => popCnt(cnt));
+    delay += 120;
   });
 
   const footer = container.querySelector<HTMLElement>('.bzrv-q-footer');
-  if (footer) after(t + 60, () => waapi(footer,
+  if (footer) after(delay + 60, () => waapi(footer,
     [{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }],
     { duration: M.base, easing: E.out, fill: 'backwards' }));
 

@@ -1,5 +1,6 @@
 /* 照搬 reader 的对外链接与外链打开方式，地址换成 bz-review 自己的 */
 import { notice } from '../../core/notice';
+import { t } from '../../i18n/strings';
 import { REPO_SLUG } from '../../core/remote-base';
 import { currentQqGroupNumber } from './bzr-data';
 
@@ -21,7 +22,7 @@ export const VIDEO_TUTORIAL_URL = 'https://www.bilibili.com/video/BV1p31ozwE2v';
  */
 export function openVideoTutorial(): void {
   if (!VIDEO_TUTORIAL_URL) {
-    notice('视频教程还在制作中，做好后会在这里更新', 'info');
+    notice(t('tut.notPublished'), 'info');
     return;
   }
   openExternalUrl(VIDEO_TUTORIAL_URL);

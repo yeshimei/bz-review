@@ -9,7 +9,7 @@
  * ============================================================ */
 import { openFlowDialog } from '../core/flow-dialog';
 import { requestSettingsPanel } from '../core/settings-provider';
-import { t } from '../i18n/strings';
+import { locale, t } from '../i18n/strings';
 
 /** 把错误压成人话（缺密钥的原始错误已经够清楚，别再套一层） */
 function errText(e: unknown): string {
@@ -57,7 +57,7 @@ export async function aiReadyOrGuide(
   void openFlowDialog({
     title: t('aig.notConfiguredShort'),
     message:
-      `${why ? `${why}，` : ''}${detail}。` +
+      `${why ? `${why}${locale() === 'zh' ? '，' : ', '}` : ''}${detail}${locale() === 'zh' ? '。' : '. '}` +
       t('aig.howto') +
       t('aig.shareHint'),
     actions: [

@@ -825,8 +825,8 @@ export async function startApkgImport(
   openSetup(state);
 }
 
-/** 给入口层用的错误文案（ApkgError 自带人话，其它错误兜底）。 */
+/** 给入口层用的错误文案（ApkgError 自带人话，其它解析器内部错误一律回退通用提示，不外泄原始 message）。 */
 export function apkgErrorMessage(err: unknown): string {
   if (err instanceof ApkgError) return err.message;
-  return err instanceof Error ? err.message : t('apkg.readFailed');
+  return t('apkg.readFailed');
 }

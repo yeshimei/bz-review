@@ -25,7 +25,7 @@ import type { AIService } from '../../core/ai';
 import { motionQuizCard, motionQuizJudge } from '../motion';
 
 import { markOwned } from '../../core/scope';
-import { t } from '../../i18n/strings';
+import { locale, t } from '../../i18n/strings';
 
 /** 做题家从全局设置读取的子集（ensureQuiz 注入的 getSettings() 形状兼容此接口） */
 interface QuizSettings {
@@ -214,7 +214,8 @@ export class QuizMasterUI {
         console.warn('批量出题失败，降级为逐篇:', msg);
         // 确定性失败（密钥失效/限流/配额）：逐篇重试只会重复烧额度，本批直接中止并给清楚提示
         if (isDeterministicAiError(e)) {
-          const failMsg = t('qs.partialFail', { n: missing.length, error: msg ? `（${msg}）` : '' });
+          const errParen = msg ? (locale() === 'zh' ? `（${msg}）` : ` (${msg})`) : '';
+          const failMsg = t('qs.partialFail', { n: missing.length, error: errParen });
           if (h) {
             h.setType('warning');
             h.setMessage(failMsg);
@@ -253,7 +254,7 @@ export class QuizMasterUI {
       }
     }
     if (okCount > 0) notify(t('qs.batchDone', { n: okCount }), { type: 'success' });
-    if (failCount > 0) notify(t('qs.partialFail', { n: failCount, error: firstError ? `（${firstError}）` : '' }), { type: 'warning', dedupeKey: 'quiz-generate' });
+    if (failCount > 0) notify(t('qs.partialFail', { n: failCount, error: firstError ? (locale() === 'zh' ? `（${firstError}）` : ` (${firstError})`) : '' }), { type: 'warning', dedupeKey: 'quiz-generate' });
   }
 
   /** ticket 141：普通做题模式（startQuiz/showLoadingPopup）删除——独立入口 ticket 098 退役后

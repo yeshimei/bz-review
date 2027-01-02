@@ -3,6 +3,7 @@
 import './helpers/dom-setup';
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { t } from '../src/i18n/strings';
 
 vi.mock('obsidian', async () => await import('./helpers/obsidian-ui-mock'));
 
@@ -165,7 +166,7 @@ describe('APKG 导入 · 预览与写盘', () => {
   });
 
   it('错误文案兜底', () => {
-    expect(apkgErrorMessage(new Error('x'))).toBe('x');
+    expect(apkgErrorMessage(new Error('x'))).toBe(t('apkg.readFailed'));
     expect(apkgErrorMessage('s')).toBeTypeOf('string');
   });
 });

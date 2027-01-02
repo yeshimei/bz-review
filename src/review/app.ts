@@ -823,7 +823,7 @@ export const reviewApp = {
     const deck = String(opts.deck ?? '').trim();
     const scope = String(opts.scope ?? '').trim();
     if (!deck && scope === 'future') {
-      return { started: false, message: '未来到期条目请在复习面板「未来」列查看' };
+      return { started: false, message: t('round.future') };
     }
     const items = await this.dataManager!.loadItems();
     const rThreshold = Number((getSettings()).reviewRThreshold) || DEFAULT_R_THRESHOLD;
@@ -834,8 +834,8 @@ export const reviewApp = {
       return {
         started: false,
         message: deck
-          ? `牌组「${deck}」当前没有要复习的条目`
-          : scope === 'overdue' ? '没有逾期的条目' : '今天没有要复习的条目',
+          ? t('round.emptyDeck', { deck })
+          : scope === 'overdue' ? t('app.noOverdueShort') : t('app.planEmpty'),
       };
     }
     emitDomainEvent('review', { kind: 'started' });
@@ -850,11 +850,11 @@ export const reviewApp = {
       });
       if (dailyLimit > 0) limited = limited.slice(0, dailyLimit);
     }
-    if (!limited.length) return { started: false, message: '今天没有要复习的条目' };
+    if (!limited.length) return { started: false, message: t('app.planEmpty') };
     const cardItems = limited.filter((i) => isCardItem(i));
     const noteItems = limited.filter((i) => !isCardItem(i));
     if (cardItems.length) {
-      if (!uiManager) return { started: false, message: '复习面板尚未就绪' };
+      if (!uiManager) return { started: false, message: t('round.panelNotReady') };
       await uiManager.startCardRound(
         cardItems,
         noteItems.length

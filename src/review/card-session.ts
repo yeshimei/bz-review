@@ -38,7 +38,7 @@ import { CardAudio } from './card-audio';
 import type { TtsConfig } from '../core/tts-client';
 import { AutoList } from '../core/ui/autolist';
 import { SESSION_QUEUE_BATCH } from './list-window';
-import { ratingName, t } from '../i18n';
+import { locale, ratingName, t } from '../i18n';
 import { openCardOrigin, originOfCard } from './card-origin';
 import { beginNoticeMute } from '../core/notice';
 
@@ -1322,7 +1322,7 @@ export class CardSession {
 
   private ratingHtml(): string {
     return `<div class="bzrv-cs-rate">${ratingsWith((getSettings()).reviewRatingKeys).map(
-      (r) => `<button type="button" class="bzrv-btn" data-r="${r.value}">${r.label}<span class="bzrv-cs-rate-key">（${r.key}）</span></button>`,
+      (r) => `<button type="button" class="bzrv-btn" data-r="${r.value}">${r.label}<span class="bzrv-cs-rate-key">${locale() === 'zh' ? `（${r.key}）` : ` (${r.key})`}</span></button>`,
     ).join('')}</div>`;
   }
 

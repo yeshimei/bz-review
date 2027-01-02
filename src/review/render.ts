@@ -9,7 +9,7 @@
  * 禁 obsidian/moment/core 服务。日期一律「now 参数注入」——可测、可重放。
  */
 import { emptyHtmlStr, esc, iconSpan, stripTitleMarks } from '../core/ui/str';
-import { localeTag, t } from '../i18n/strings';
+import { locale, localeTag, t } from '../i18n/strings';
 import type { ReviewItem } from './data';
 import { originOfCard } from './card-origin';
 import { TRASH_LIMIT, TRASH_TTL_DAYS, type TrashEntry } from './trash';
@@ -594,8 +594,10 @@ export function bookGroupsHtml(summaries: readonly BookSummary[]): string {
 
 function bookGroupHtml(s: BookSummary): string {
   const unit = s.kind === 'book' ? t('books.cards') : t('books.notesUnit');
-  const weak = s.weak.length ? s.weak.map((e) => `${esc(e.name)}（${bookPct(e.r)}）`).join('、') : '—';
-  const strong = s.strong.length ? s.strong.map((e) => `${esc(e.name)}（${bookPct(e.r)}）`).join('、') : '—';
+  const l10nParen = locale() === 'zh' ? ['（', '）'] : ['(', ')'];
+  const listSep = locale() === 'zh' ? '、' : ', ';
+  const weak = s.weak.length ? s.weak.map((e) => `${esc(e.name)}${l10nParen[0]}${bookPct(e.r)}${l10nParen[1]}`).join(listSep) : '—';
+  const strong = s.strong.length ? s.strong.map((e) => `${esc(e.name)}${l10nParen[0]}${bookPct(e.r)}${l10nParen[1]}`).join(listSep) : '—';
   const chapter = s.kind === 'book' ? `<span class="bzrv-book-stat">${t('books.chapters')} <b>${s.chapters}</b></span>` : '';
   return `<div class="bzrv-book-group" data-book="${esc(s.book)}">
         <div class="bzrv-book-title"><span class="bzrv-book-name">${esc(s.book)}</span><span class="bzrv-book-kind">${s.kind === 'book' ? t('books.book') : t('books.note')}</span></div>
@@ -1058,8 +1060,9 @@ export function managerViewHtml(items: readonly ReviewItem[], ctx: ManagerViewCt
   const chips: string[] = [];
   if (String(f.query ?? '').trim()) chips.push(`<button class="bzrv-mgr-chip" data-mgr-chip="query">${t('mgr.chipQuery', { q: String(f.query) })}<span>×</span></button>`);
   if (f.kind && f.kind !== 'all') chips.push(`<button class="bzrv-mgr-chip" data-mgr-chip="kind">${f.kind === 'card' ? t('filter.highlightsOnly') : t('filter.notesOnly')}<span>×</span></button>`);
-  if (f.deck) chips.push(`<button class="bzrv-mgr-chip" data-mgr-chip="deck">${t('mgr.filterDeck')}：${esc(f.deck)}<span>×</span></button>`);
-  if (f.tag) chips.push(`<button class="bzrv-mgr-chip" data-mgr-chip="tag">${t('mgr.filterTag')}：${esc(f.tag)}<span>×</span></button>`);
+  const labelColon = locale() === 'zh' ? '：' : ': ';
+  if (f.deck) chips.push(`<button class="bzrv-mgr-chip" data-mgr-chip="deck">${t('mgr.filterDeck')}${labelColon}${esc(f.deck)}<span>×</span></button>`);
+  if (f.tag) chips.push(`<button class="bzrv-mgr-chip" data-mgr-chip="tag">${t('mgr.filterTag')}${labelColon}${esc(f.tag)}<span>×</span></button>`);
   if (f.status && f.status !== 'all') chips.push(`<button class="bzrv-mgr-chip" data-mgr-chip="status">${mgrStatusLabel(f.status)}<span>×</span></button>`);
 
   const sortLabel = sort === 'name' ? t('mgr.sortName') : sort === 'reviews' ? t('mgr.sortReviews') : t('mgr.sortDue');
@@ -1250,7 +1253,7 @@ export function trashPageHtml(entries: readonly TrashEntry[], ctx: { now?: numbe
           <span class="bzrv-trash-card-title">${esc(e.title)}</span>
           <span class="bzrv-trash-tag">${e.kind === 'card' ? t(createKindOfCard(e.item.card) ? 'tag.kind.manual' : 'tag.kind.highlight') : t('tag.kind.note')}</span>
         </div>
-        ${quote ? `<p class="bzrv-trash-card-quote">「${esc(quote)}」</p>` : ''}
+        ${quote ? `<p class="bzrv-trash-card-quote">${locale() === 'zh' ? '「' : '“'}${esc(quote)}${locale() === 'zh' ? '」' : '”'}</p>` : ''}
         <div class="bzrv-trash-card-foot">
           <span class="bzrv-trash-src">${esc(trashSrcOf(e))}</span>
           <span class="bzrv-trash-when">${deletedLabel(e.at, now)} · ${t('trash.leftDays', { n: left })}</span>

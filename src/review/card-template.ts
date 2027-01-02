@@ -17,13 +17,13 @@ export interface CardTemplate {
 
 /** 全部可选字段与名字（编辑界面与渲染共用一份） */
 export const TEMPLATE_FIELDS: ReadonlyArray<{ key: TemplateField; label: string }> = [
-  { key: 'question', label: t('ctpl.q') },
-  { key: 'text', label: t('ctpl.text') },
-  { key: 'comment', label: t('ctpl.comment') },
-  { key: 'chapter', label: t('ctpl.chapter') },
-  { key: 'book', label: t('ctpl.book') },
-  { key: 'image', label: t('ctpl.image') },
-  { key: 'audio', label: t('ctpl.audio') },
+  { key: 'question', get label() { return t('ctpl.q'); } },
+  { key: 'text', get label() { return t('ctpl.text'); } },
+  { key: 'comment', get label() { return t('ctpl.comment'); } },
+  { key: 'chapter', get label() { return t('ctpl.chapter'); } },
+  { key: 'book', get label() { return t('ctpl.book'); } },
+  { key: 'image', get label() { return t('ctpl.image'); } },
+  { key: 'audio', get label() { return t('ctpl.audio'); } },
 ];
 
 /** 一条字段的值（纯文本）；图片/音频用占位描述，实际渲染由会话层换成真实元素 */

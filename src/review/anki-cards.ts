@@ -111,11 +111,11 @@ const SEPARATOR_MAP: Record<string, string> = {
 
 const SEPARATOR_LABEL: Record<string, string> = {
   '\t': 'Tab',
-  ',': t('anki.c.comma'),
-  ';': t('anki.c.semicolon'),
-  '|': t('anki.c.pipe'),
-  ':': t('anki.c.colon'),
-  ' ': t('anki.c.space'),
+  get ','() { return t('anki.c.comma'); },
+  get ';'() { return t('anki.c.semicolon'); },
+  get '|'() { return t('anki.c.pipe'); },
+  get ':'() { return t('anki.c.colon'); },
+  get ' '() { return t('anki.c.space'); },
 };
 
 /** Anki 挖空标记：{{c1::答案}} 或 {{c1::答案::提示}} */

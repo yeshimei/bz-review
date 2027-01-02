@@ -381,7 +381,7 @@ export async function importAnkiFromPicker(app: App, dm: ReviewDataManager): Pro
 
   const { cards, stats } = parseAnkiFile(picked.raw, picked.name);
   if (!cards.length) {
-    const why = skipParts(stats).join('、');
+    const why = skipParts(stats).join(listSep());
     notice(why ? t('anki.nothingWhy', { why }) : t('anki.nothing'), 'warning');
     return;
   }

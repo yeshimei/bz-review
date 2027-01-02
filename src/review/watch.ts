@@ -19,6 +19,7 @@ import { ReviewDataManager } from './data';
 import { notePathOfItem } from './item-path';
 import { openAddToReviewFlow, pickFolderNotes } from './add-flow';
 import { t } from '../i18n/strings';
+import { listSep } from './add-flow-model';
 import {
   commitAutoConfig,
   recordAutoAdded,
@@ -400,7 +401,7 @@ export class ReviewWatcher {
       const batch = this.renameQueue;
       this.renameQueue = [];
       if (!batch.length) return;
-      const shown = batch.slice(0, 3).join('、');
+      const shown = batch.slice(0, 3).join(listSep());
       const tail = batch.length > 3 ? t('watch.andMore', { n: batch.length - 3 }) : '';
       notice(
         batch.length > 1 ? t('watch.pathsUpdated', { n: batch.length, shown, tail }) : t('watch.pathsUpdatedShort'),

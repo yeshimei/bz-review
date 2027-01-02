@@ -21,7 +21,7 @@ import { uiModal } from '../core/ui/modal';
 import { confirmDiscard } from '../core/flow-dialog';
 import { AutoList } from '../core/ui/autolist';
 import { FOLDER_ADD_BATCH } from './list-window';
-import { t } from '../i18n';
+import { locale, t } from '../i18n';
 import { openCardWizard, type CardWizardSource } from './card-wizard';
 import { getReviewPlanApi } from './reader-api';
 import {
@@ -246,10 +246,10 @@ async function addPaths(
   if (got.missing) skipped.push(t('add.missingN', { n: got.missing }));
   if (got.empty) skipped.push(t('add.emptyN', { n: got.empty }));
   if (!got.sources.length) {
-    notice(skipped.length ? t('add.nothingWithReasons', { reasons: skipped.join('，') }) : t('add.nothing'), 'info');
+    notice(skipped.length ? t('add.nothingWithReasons', { reasons: skipped.join(locale() === 'zh' ? '，' : ', ') }) : t('add.nothing'), 'info');
     return;
   }
-  if (skipped.length) notice(t('add.skippedWithReasons', { reasons: skipped.join('，') }), 'info');
+  if (skipped.length) notice(t('add.skippedWithReasons', { reasons: skipped.join(locale() === 'zh' ? '，' : ', ') }), 'info');
   deliver(app, got.sources, { onAdded });
 }
 

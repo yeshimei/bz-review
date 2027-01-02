@@ -8,7 +8,8 @@ import type { ReviewItem } from './data';
 import { notice } from '../core/notice';
 import { mountIcons } from '../core/ui';
 import { esc, escAttr, iconSpan } from '../core/ui/str';
-import { t } from '../i18n';
+import { t, locale } from '../i18n';
+import { formatLocalDayOf, formatLocalDateTime } from './format-date';
 import { cardModeLabel } from './card-mode-meta';
 import { isBuried } from './card-manager';
 import { deckOf, tagsOf } from './deck';
@@ -46,15 +47,13 @@ function parseKey(key: string): Date {
 function cnDay(d: Date | number | string | null | undefined): string {
   const ms = d instanceof Date ? d.getTime() : typeof d === 'number' ? d : new Date(String(d ?? '')).getTime();
   if (!Number.isFinite(ms)) return '—';
-  const x = new Date(ms);
-  return `${x.getMonth() + 1}月${x.getDate()}日`;
+  return formatLocalDayOf(ms);
 }
 
 function cnDayTime(d: Date | number | string | null | undefined): string {
   const ms = d instanceof Date ? d.getTime() : typeof d === 'number' ? d : new Date(String(d ?? '')).getTime();
   if (!Number.isFinite(ms)) return '—';
-  const x = new Date(ms);
-  return `${x.getMonth() + 1}月${x.getDate()}日 ${String(x.getHours()).padStart(2, '0')}:${String(x.getMinutes()).padStart(2, '0')}`;
+  return formatLocalDateTime(ms);
 }
 
 function addDays(base: Date, n: number, hour = 8): Date {
@@ -95,7 +94,9 @@ function contextOf(it: ReviewItem): string {
   const book = displayBookTitle(it.card);
   if (!book) return itemWhere(it);
   const chapter = String(it.card?.chapterTitle ?? '').trim();
-  return `《${book}》${chapter ? ` ${chapter}` : ''}`;
+  const open = locale() === 'zh' ? '《' : '"';
+  const close = locale() === 'zh' ? '》' : '"';
+  return `${open}${book}${close}${chapter ? ` ${chapter}` : ''}`;
 }
 
 function itemMode(it: ReviewItem): string {

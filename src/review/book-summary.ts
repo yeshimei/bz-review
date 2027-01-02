@@ -9,7 +9,7 @@
  */
 import type { ReviewItem } from './data';
 import { DEFAULT_W, currentR } from './fsrs';
-import { t } from '../i18n/strings';
+import { locale, t } from '../i18n/strings';
 
 export type BookGroupKind = 'book' | 'notes';
 
@@ -188,8 +188,10 @@ export function bookReportMarkdown(
         overdue: s.overdue,
       })
     );
-    if (s.weak.length) lines.push(t('books.reportWeak', { list: s.weak.map((e) => `${e.name}（${pct(e.r)}）`).join('、') }));
-    if (s.strong.length) lines.push(t('books.reportStrong', { list: s.strong.map((e) => `${e.name}（${pct(e.r)}）`).join('、') }));
+    const l10nParen = locale() === 'zh' ? ['（', '）'] : ['(', ')'];
+    const listSep = locale() === 'zh' ? '、' : ', ';
+    if (s.weak.length) lines.push(t('books.reportWeak', { list: s.weak.map((e) => `${e.name}${l10nParen[0]}${pct(e.r)}${l10nParen[1]}`).join(listSep) }));
+    if (s.strong.length) lines.push(t('books.reportStrong', { list: s.strong.map((e) => `${e.name}${l10nParen[0]}${pct(e.r)}${l10nParen[1]}`).join(listSep) }));
     lines.push('');
   }
   return lines.join('\n');
