@@ -22,6 +22,7 @@ import { renderPathSettingRow } from './path-picker';
 import { createSettingsGroup, markSettingSplitRows, refreshSettingsGroupCounts } from './settings-modal';
 import { uiCardChoice, uiSetlist, attachHelpTip } from './ui';
 import { notifySaveError } from './notice';
+import { t, locale } from '../i18n/strings';
 import { pathListToValue, pathValueChanged } from './path-value';
 
 /** 多行输入框最小高度（运行时赋值，非主题静态样式；同 core/dom.ts 的 DISPLAY_NONE 口径） */
@@ -514,7 +515,7 @@ function wireSecretEye(setting: Setting, el: MaskableEl): void {
   setting.addExtraButton((b) => {
     b.setIcon('eye');
     // 隐藏文本节点只建一次；点击只翻它的文字与按钮状态，不再追加新节点（否则每次点击都会被读屏多念一遍）
-    const srLabel = Object.assign(createSpan(), { className: 'bzrv-sr-only', textContent: '显示密钥' });
+    const srLabel = Object.assign(createSpan(), { className: 'bzrv-sr-only', textContent: t('settings.showKey') });
     b.extraSettingsEl.appendChild(srLabel);
     b.extraSettingsEl.setAttribute('aria-pressed', 'false');
     b.onClick(() => {
@@ -522,7 +523,7 @@ function wireSecretEye(setting: Setting, el: MaskableEl): void {
       el.type = revealed ? 'text' : 'password';
       b.setIcon(revealed ? 'eye-off' : 'eye');
       b.extraSettingsEl.setAttribute('aria-pressed', String(revealed));
-      srLabel.textContent = revealed ? '隐藏密钥' : '显示密钥';
+      srLabel.textContent = revealed ? t('settings.hideKey') : t('settings.showKey');
     });
   });
 }
@@ -630,8 +631,9 @@ export function renderSettingsInto(container: HTMLElement, schema: SettingsSchem
       if (numError) return;
       numError = true;
       currentText?.inputEl?.classList.add('bzrv-input--error');
-      const base = row.desc ? `${row.desc}；` : '';
-      setting.setDesc(`${base}需为数字，已保留原值 ${String(acc.read() ?? '')}`);
+      const sep = locale() === 'zh' ? '；' : '; ';
+      const base = row.desc ? `${row.desc}${sep}` : '';
+      setting.setDesc(`${base}${t('settings.numberInvalid', { value: String(acc.read() ?? '') })}`);
     };
     const clearNumberError = (): void => {
       if (!numError) return;
@@ -1120,7 +1122,7 @@ export function renderSettingsInto(container: HTMLElement, schema: SettingsSchem
                 } catch (e) {
                   // C10：移除回调抛错 → 通知 + 回滚重绘（原先 unhandled rejection：
                   // UI 停在已删假象、无提示，renderItems/reevaluate 被跳过）
-                  notifySaveError(e, row.name || '列表项');
+                  notifySaveError(e, row.name || t('settings.listItem'));
                 } finally {
                   reevaluate(); // 经 customRefreshes 重读重建（含本行）——与添加同路径
                 }

@@ -104,7 +104,7 @@ import { defaultCardMethod } from './review/card-mode';
 import { REVIEW_VIEW_TYPE } from './review/panel-mode';
 import { importFromBzWithConfirm } from './data/migrate';
 import { isBzPluginEnabled } from './core/plugin-path';
-import { hostLanguageCode, initLocale, isLocale, onLocaleChange, t } from './i18n';
+import { hostLanguageCode, initLocale, isLocale, locale, onLocaleChange, t } from './i18n';
 import { compareVersions } from './core/version';
 import { bindMobileViewport } from './core/viewport';
 import { BzReviewSettingTab } from './settings-tab';
@@ -200,7 +200,7 @@ export default class ReviewPlugin extends Plugin {
       const items = (await reviewApp.dataManager?.loadItems()) ?? [];
       const map = new Map<string, { name: string; total: number; cards: number; notes: number }>();
       for (const item of items) {
-        const name = deckOf(item) || '未分组';
+        const name = deckOf(item) || t('deck.ungrouped');
         const entry = map.get(name) ?? { name, total: 0, cards: 0, notes: 0 };
         entry.total += 1;
         if (item.kind === 'card' || item.card) entry.cards += 1;
@@ -265,7 +265,7 @@ export default class ReviewPlugin extends Plugin {
       ensureReview(this.app);
       await openReviewPanel(this.app);
       if (!opts.deck && opts.scope === 'future') {
-        return { started: false, message: '已打开复习面板 · 未来到期在「未来」列' };
+        return { started: false, message: t('round.future') };
       }
       return reviewApp.startRoundFor(opts);
     },
@@ -433,7 +433,7 @@ export default class ReviewPlugin extends Plugin {
         case 'call': {
           const method = text(p.method).trim();
           if (!method || typeof api[method] !== 'function' || method === 'invoke') {
-            return { ok: false, message: `不支持的动作：${action}` };
+            return { ok: false, message: t('api.unsupported', { action }) };
           }
           args = Array.isArray(p.args) ? p.args : [];
           break;
@@ -446,7 +446,7 @@ export default class ReviewPlugin extends Plugin {
       const method = key === 'call' ? text(p.method).trim() : key;
       const fn = api[method];
       if (!fn || typeof fn !== 'function' || method === 'invoke') {
-        return { ok: false, message: `不支持的动作：${action}` };
+        return { ok: false, message: t('api.unsupported', { action }) };
       }
       try {
         const value: unknown = await (fn as (...a: unknown[]) => unknown).apply(this.reviewApi, args);
@@ -460,7 +460,7 @@ export default class ReviewPlugin extends Plugin {
         }
         return value === undefined ? { ok: true } : { ok: true, data: value };
       } catch (e: unknown) {
-        return { ok: false, message: e instanceof Error && e.message ? e.message : '操作失败' };
+        return { ok: false, message: e instanceof Error && e.message ? e.message : t('api.failed') };
       }
     },
     /** 动作清单：给新工作台组件做能力发现 */
@@ -681,9 +681,8 @@ export default class ReviewPlugin extends Plugin {
           return;
         }
         const res = await importCardsFromMarkdown(reviewApp.dataManager!, cards);
-        /* 配额提示来自数据层（中文），英文界面下暂时仍会显示中文——错误码化在后续批次。 */
         const detail = res.overLimitMessage
-          ? `。${res.overLimitMessage}`
+          ? `${locale() === 'zh' ? '。' : '. '}${res.overLimitMessage}`
           : res.rejected
             ? t('notice.importMd.atLimit')
             : '';

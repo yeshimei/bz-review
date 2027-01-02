@@ -11,6 +11,7 @@ import { uiIcon } from './icon';
 import { escManager } from '../esc-manager';
 import { bindMaskDismiss } from '../mask-dismiss';
 import { allocZ } from '../z-order';
+import { t } from '../../i18n/strings';
 
 import { markOwned } from '../scope';
 /** 多图模式的一张（单图模式即长度 1 的特例） */
@@ -85,7 +86,7 @@ export function openLightbox(opts: BzLightboxOpts): { close: () => void } {
   const closeBtn = createEl('button');
   closeBtn.type = 'button';
   closeBtn.className = 'bzrv-lightbox-close';
-  closeBtn.appendChild(Object.assign(createSpan(), { className: 'bzrv-sr-only', textContent: '关闭' }));
+  closeBtn.appendChild(Object.assign(createSpan(), { className: 'bzrv-sr-only', textContent: t('common.close') }));
   closeBtn.appendChild(uiIcon('x'));
   head.appendChild(title);
   head.appendChild(closeBtn);
@@ -144,12 +145,12 @@ export function openLightbox(opts: BzLightboxOpts): { close: () => void } {
     prevBtn = createEl('button');
     prevBtn.type = 'button';
     prevBtn.className = 'bzrv-lightbox-nav bzrv-lightbox-prev';
-    prevBtn.appendChild(Object.assign(createSpan(), { className: 'bzrv-sr-only', textContent: '上一张' }));
+    prevBtn.appendChild(Object.assign(createSpan(), { className: 'bzrv-sr-only', textContent: t('lightbox.prev') }));
     prevBtn.appendChild(uiIcon('chevron-left'));
     nextBtn = createEl('button');
     nextBtn.type = 'button';
     nextBtn.className = 'bzrv-lightbox-nav bzrv-lightbox-next';
-    nextBtn.appendChild(Object.assign(createSpan(), { className: 'bzrv-sr-only', textContent: '下一张' }));
+    nextBtn.appendChild(Object.assign(createSpan(), { className: 'bzrv-sr-only', textContent: t('lightbox.next') }));
     nextBtn.appendChild(uiIcon('chevron-right'));
     prevBtn.addEventListener('click', () => show(idx - 1));
     nextBtn.addEventListener('click', () => show(idx + 1));

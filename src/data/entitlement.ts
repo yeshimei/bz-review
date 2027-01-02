@@ -21,7 +21,7 @@ import type { LicenseFail, LicensePayload } from './license';
 import { ensureLatestVersion } from './plugin-update';
 import { checkRevoked, clearRevoked, clearRevokedByServer, revokedCheckedAt, revokedCode, revokedDeadAt, revokedSource, builtinRevokedHit, revokedLastFailure } from './revoked';
 import { trustedNow } from './trusted-clock';
-import { t } from '../i18n/strings';
+import { locale, t } from '../i18n/strings';
 
 /** 购买页（与 bz Reader / 归物本同一个店铺） */
 export const PURCHASE_URL = 'https://wzyp.cn/shop/IFCEI5I3';
@@ -463,9 +463,9 @@ export const PRO_CAPABILITIES: readonly ProCapability[] = [
 ] as const;
 
 export const CAPABILITY_LABELS: Record<ProCapability, string> = {
-  speech: t('ent.capTts'),
-  bookReport: t('ent.capBookReport'),
-  cardManager: t('ent.capManager'),
+  get speech() { return t('ent.capTts'); },
+  get bookReport() { return t('ent.capBookReport'); },
+  get cardManager() { return t('ent.capManager'); },
 };
 
 /** 设置页的授权状态行 */
@@ -480,7 +480,7 @@ export function licenseSummary(): string {
     }
     return t('ent.baseFree', { limit: FREE_ITEM_LIMIT });
   }
-  const who = state.name ? `（${state.name}）` : '';
+  const who = state.name ? (locale() === 'zh' ? `（${state.name}）` : ` (${state.name})`) : '';
   /* 试用码三种状态单独说清楚：能用的写剩余天数；不是最新版让用户先更新；
      拿不到最新版让用户联网。三者都不是「基础版」，否则用户以为码丢了。 */
   if (state.trial) {

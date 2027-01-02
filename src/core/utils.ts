@@ -181,10 +181,10 @@ export function formatRelativeTime(date: Date | string | number, now: Date = new
   const yesterdayStart = moment(now).subtract(1, 'days').startOf('day');
   const beforeYesterdayStart = moment(now).subtract(2, 'days').startOf('day');
   if (target.isSame(yesterdayStart, 'day')) {
-    return shouldShowTime() ? `昨天 ${target.format('HH:mm')}` : t('util.yesterday');
+    return shouldShowTime() ? t('util.yesterdayTime', { time: target.format('HH:mm') }) : t('util.yesterday');
   }
   if (target.isSame(beforeYesterdayStart, 'day')) {
-    return shouldShowTime() ? `前天 ${target.format('HH:mm')}` : t('util.beforeYesterday');
+    return shouldShowTime() ? t('util.beforeYesterdayTime', { time: target.format('HH:mm') }) : t('util.beforeYesterday');
   }
 
   // 本周内
@@ -427,5 +427,5 @@ function openViaWindow(url: string): void {
     const w = window.open(url, '_blank');
     if (w) return;
   } catch { /* 环境不支持（jsdom 等）落提示 */ }
-  notice('无法打开链接，请复制到浏览器打开', 'error');
+  notice(t('util.openFailed'), 'error');
 }

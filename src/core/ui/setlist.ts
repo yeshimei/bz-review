@@ -7,6 +7,7 @@
  * 样式在 ui/components.css（.bzrv-setlist 及其 --rows/--grid/--chips/--dense 修饰）。
  * ============================================================ */
 import type { BzSetlistOpts } from './types';
+import { t } from '../../i18n/strings';
 
 /** 可移除列表（.bzrv-setlist）：头像/主文案/副文案/移除钮；缺省 chips 流式胶囊（2026-09-12 拍板） */
 export function uiSetlist(opts: BzSetlistOpts): HTMLDivElement {
@@ -60,7 +61,7 @@ export function uiSetlist(opts: BzSetlistOpts): HTMLDivElement {
     const remove = createEl('button');
     remove.type = 'button';
     remove.className = 'bzrv-setlist-remove bzrv-touch-target--xl';
-    remove.textContent = opts.removeLabel || '移除';
+    remove.textContent = opts.removeLabel || t('common.remove');
     if (opts.onRemove) {
       const key = it.key;
       remove.addEventListener('click', () => opts.onRemove?.(key));

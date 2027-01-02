@@ -249,7 +249,7 @@ export function reviewLlmRows(): SettingsRow[] {
       binding: { key: 'aiCustomProtocol' },
       options: [
         { value: 'openai', label: t('settings.ai.protocolOpenai') },
-        { value: 'anthropic', label: 'Anthropic（Claude）' },
+        { value: 'anthropic', label: t('settings.ai.protocolAnthropic') },
       ],
       visibleWhen: (snapshot) => snapshot.aiProvider === 'custom',
     },

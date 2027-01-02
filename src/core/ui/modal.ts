@@ -9,6 +9,7 @@
  * ============================================================ */
 import { setMarkup } from './markup';
 import { openSheet } from './sheet';
+import { t } from '../../i18n/strings';
 
 /**
  * 存活 uiModal 登记表（M13/A1）：open 登记 close 句柄、close 注销（幂等 close 防双注销）。
@@ -79,7 +80,7 @@ export function uiModal(opts: BzModalOpts): { mask: HTMLElement; popup: HTMLElem
           // 统一关闭钮：sr-only 名字（禁 title/aria-label 悬停气泡），点击走 requestClose（含脏表单拦截）
           const closeX = createEl('button', { cls: 'bzrv-dialog-x' });
           closeX.type = 'button';
-          closeX.appendChild(Object.assign(createSpan(), { className: 'bzrv-sr-only', textContent: '关闭' }));
+          closeX.appendChild(Object.assign(createSpan(), { className: 'bzrv-sr-only', textContent: t('common.close') }));
           closeX.createSpan({ text: '✕' });
           closeX.addEventListener('click', () => h.requestClose());
           head.appendChild(closeX);

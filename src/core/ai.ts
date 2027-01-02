@@ -1319,8 +1319,6 @@ export interface AITestResult {
   reply: string;
 }
 
-/** 测试题面：诱导极短输出，控制真实调用的费用（deepseek/智谱按 token 计费，ollama 本地零成本） */
-const AI_TEST_PROMPT = t('ai.testPrompt');
 
 /**
  * 连通性测试：对指定服务商发一次**真实**的极小对话请求，走完整链路（鉴权 / 端点 / 流式 /
@@ -1337,7 +1335,7 @@ export async function testAIConnectivity(providerId?: string): Promise<AITestRes
   const model = provider.model || desc.model || undefined; // getAIProvider 已含 desc.model 兜底（review nit 4）
   const t0 = Date.now();
   const svc = createAI();
-  const reply = (await svc.prompt(AI_TEST_PROMPT, model, { provider: effective })).trim();
+  const reply = (await svc.prompt(t('ai.testPrompt'), model, { provider: effective })).trim();
   if (!reply) throw new Error(t('ai.error.emptyReply', { provider: providerLabelOf(desc) }));
   return { label: providerLabelOf(desc), model: model || t('ai.defaultModel'), ms: Date.now() - t0, reply };
 }

@@ -12,7 +12,7 @@ import type { AIProviderDescriptor } from './ai';
 import { resolveProviderId } from './ai-provider-id';
 import { parseExtraHeaders } from './ai-headers';
 import { tryGetSettings } from './settings-provider';
-import { t } from '../i18n/strings';
+import { t, locale } from '../i18n/strings';
 
 /** OpenAI 兼容 /models 拉取超时（s）：设置页交互场景，8s 未应答即放弃走回退/报错 */
 export const MODELS_TIMEOUT_MS = 8000;
@@ -253,7 +253,7 @@ export function parseOllamaTags(data: unknown): OllamaTag[] {
     const bits: string[] = [];
     if (typeof det.parameter_size === 'string' && det.parameter_size) bits.push(det.parameter_size);
     if (typeof det.embedding_length === 'number' && det.embedding_length > 0) bits.push(t('ai.dims', { n: det.embedding_length }));
-    out.push({ id: m.name, capabilities, detail: bits.join('，') || 'Ollama' });
+    out.push({ id: m.name, capabilities, detail: bits.join(locale() === 'zh' ? '，' : ', ') || 'Ollama' });
   }
   return out;
 }

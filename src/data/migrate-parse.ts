@@ -5,6 +5,8 @@
  * core/storage（连着 obsidian 模块），测试里没必要为一次 JSON 校验
  * 去搭整套 Obsidian 假环境。
  */
+import { t } from '../i18n/strings';
+
 export type ParsedBzReview = { ok: true; items: unknown[] } | { ok: false; message: string };
 
 /**
@@ -17,10 +19,10 @@ export function parseBzReviewJson(raw: string): ParsedBzReview {
     /* 剥 BOM：Windows 记事本另存的 JSON 带 BOM，JSON.parse 会直接失败。 */
     parsed = JSON.parse(raw.replace(/^\uFEFF/, ''));
   } catch {
-    return { ok: false, message: 'bz 的复习数据不是合法 JSON，导入中止。' };
+    return { ok: false, message: t('mig.badJson') };
   }
   if (!Array.isArray(parsed)) {
-    return { ok: false, message: 'bz 的复习数据不是数组，导入中止。' };
+    return { ok: false, message: t('mig.notArray') };
   }
   return { ok: true, items: parsed };
 }

@@ -12,7 +12,7 @@
  * 普通高级版码只在本插件有效；**例外**是赞助人 / 专属定制码
  * （payload.patron === true，Reader 私钥签发），两款插件都能激活。
  * ============================================================ */
-import { t } from '../i18n/strings';
+import { locale, t } from '../i18n/strings';
 
 /** ECDSA P-256 公钥（SPKI DER 的 base64）。由 scripts/gen-keys.mjs 生成。 */
 const PUBKEY_SPKI_B64 =
@@ -209,7 +209,7 @@ export async function verifyLicense(code: string, now: number = Date.now()): Pro
     if (exp && now > exp) {
       return { ok: false, reason: 'expired', message: t('lic.expired', { date: dateText(exp) }) };
     }
-    const who = parsed.payload.name ? `，${parsed.payload.name}` : '';
+    const who = parsed.payload.name ? (locale() === 'zh' ? `，${parsed.payload.name}` : `, ${parsed.payload.name}`) : '';
     const until = exp ? t('lic.until', { date: dateText(exp) }) : t('lic.forever');
     return { ok: true, message: t('lic.activated', { who, until }), payload: parsed.payload };
   } catch (e) {

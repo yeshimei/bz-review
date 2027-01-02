@@ -7,12 +7,13 @@
  */
 import { t } from '../i18n/strings';
 
-/** 库根的展示标签（vault 根在 Obsidian 里 path 为空串） */
+/** 兼容导出：目录选择器库根文案（展示路径请用 t('folderPick.rootLabel') 取当前语言） */
 export const ROOT_LABEL = t('folderPick.rootLabel');
+
 
 /** FuzzySuggestModal 每一项的可搜索文本：带当前 / 已选标注，标注也参与模糊匹配。 */
 export function folderItemText(path: string, current: readonly string[], mode: 'single' | 'multi'): string {
-  const label = path === '' ? ROOT_LABEL : path;
+  const label = path === '' ? t('folderPick.rootLabel') : path;
   if (mode === 'single' && current[0] === path) return `${label}${t('folderPick.current')}`;
   if (mode === 'multi' && current.includes(path)) return `${label}${t('folderPick.selected')}`;
   return label;

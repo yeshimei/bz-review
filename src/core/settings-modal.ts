@@ -3,6 +3,7 @@
  * 项数徽标由 refreshSettingsGroupCounts 回填（隐藏项不计）。
  */
 import { setIcon } from 'obsidian';
+import { t } from '../i18n/strings';
 
 export function createSettingsGroup(container: HTMLElement, opts: { icon: string; name: string }): HTMLElement {
   const group = createDiv();
@@ -17,7 +18,7 @@ export function createSettingsGroup(container: HTMLElement, opts: { icon: string
   name.textContent = opts.name;
   const count = createSpan();
   count.className = 'bzrv-settings-group-count';
-  count.textContent = '0 项';
+  count.textContent = t('settings.fold.items', { n: 0 });
   head.append(icon, name, count);
   const body = createDiv();
   body.className = 'bzrv-settings-group-body';
@@ -49,7 +50,7 @@ export function refreshSettingsGroupCounts(content: HTMLElement): void {
       const h = el as HTMLElement;
       return !h.classList.contains('bz-setting-action-row') && !isItemHidden(h);
     }).length;
-    countEl.textContent = `${n} 项`;
+    countEl.textContent = t('settings.fold.items', { n });
     // 功能性显隐（铁律 8 允许）：0 项组隐藏徽标
     countEl.style.display = n > 0 ? '' : 'none';
   });
