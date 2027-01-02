@@ -56,6 +56,13 @@ export function releaseEntryCount(release: ChangelogRelease): number {
  */
 export const CHANGELOG_RELEASES: readonly ChangelogRelease[] = [
   {
+    version: '1.4.2',
+    date: '2027-01-02',
+    added: [
+      { domain: '公告定向', text: '公告可按时间、插件、付费身份与界面语言筛选，只给对应的人看。' },
+    ],
+  },
+  {
     version: '1.4.1',
     date: '2026-12-30',
     added: [

@@ -333,8 +333,8 @@ const STAT_ICON_SHIELD =
  */
 const PIN_REWARD = 7;
 /* 高级用户 = 赞助人 + 自己卖的单数（2026-12-13 作者定）；明细只落 _tmp 快照，不进公开仓 */
-const PIN_PRO = 78;
-const PIN_PATRONS = 62;
+const PIN_PRO = 86;
+const PIN_PATRONS = 70;
 function statsHtml(_data: BzrData | null): string {
   const c = copy();
   const reward = PIN_REWARD.toLocaleString();

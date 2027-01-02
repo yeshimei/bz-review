@@ -66,7 +66,7 @@ export function addAnnouncementSeenId(ids: readonly string[], id: string): strin
 function seenEnv(app: { vault?: { configDir?: unknown; adapter?: AnnouncementSeenAdapter } } | null | undefined): AnnouncementSeenEnv | null {
   const vault = app?.vault;
   if (!vault?.adapter) return null;
-  return { configDir: String(vault.configDir ?? ''), adapter: vault.adapter };
+  return { configDir: typeof vault.configDir === 'string' ? vault.configDir : '', adapter: vault.adapter };
 }
 
 /** 读共用已读列表；任何失败 → 空数组 */
